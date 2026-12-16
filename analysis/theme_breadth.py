@@ -3,7 +3,8 @@
 
 成员口径与网站一致：近 10 个交易日（不含当天）涨停过、已归类的票，
 按题材去重；ST/退市剔除。涨幅取当天收盘（优先网站收盘快照
-data/intraday/web/pool_close_<日期>.csv；只有最新交易日才用腾讯行情补，
+data/intraday/web/pool_close_<日期>.csv，缺失时回退
+data/money_flow/<日期>.csv；只有最新交易日才用腾讯行情补，
 避免重出旧日期时把今天的涨幅当成历史）。
 
 用法:
@@ -34,6 +35,7 @@ from stock_names import is_excluded, latest_names  # noqa: E402
 
 SNAP = os.path.join(ROOT, 'data', 'limit_up_snapshots.csv')
 WEB = os.path.join(ROOT, 'data', 'intraday', 'web')
+MF = os.path.join(ROOT, 'data', 'money_flow')
 OUT = os.path.join(ROOT, 'data', 'replay')
 HIST = os.path.join(OUT, 'theme_breadth_history.csv')
 _CTX = ssl.create_default_context(cafile=certifi.where())
@@ -53,6 +55,20 @@ def close_pct(day):
     for r in read_rows(path):
         try:
             out[r['代码']] = float(r['涨幅'])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def money_flow_pct(day):
+    """资金流文件里的代码 → 涨幅；用于没有收盘快照的历史日期。"""
+    path = os.path.join(MF, f'{day}.csv')
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for r in read_rows(path):
+        try:
+            out[r['代码']] = float(r['涨跌幅'])
         except (KeyError, TypeError, ValueError):
             continue
     return out
@@ -117,6 +133,12 @@ def build(day=''):
     pct = close_pct(day)
     all_codes = {c for cs in members.values() for c in cs}
     missing = [c for c in all_codes if c not in pct]
+    if missing:
+        flow = money_flow_pct(day)
+        for c in missing:
+            if c in flow:
+                pct[c] = flow[c]
+        missing = [c for c in all_codes if c not in pct]
     if missing and day == dates[-1]:
         pct.update(fetch_pct(missing))
 
