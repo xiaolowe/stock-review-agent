@@ -1,0 +1,20 @@
+# 行情数据与本地产物：只提交代码
+data
+data/
+output/
+*.log
+*.bak*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.DS_Store
+
+# 本地生成的关键词文档，不公开
+题材关键词表.md
