@@ -10,6 +10,8 @@
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -r requirements-dev.txt   # 跑测试时再装
+pytest -q
 ```
 
 数据不随仓库提供，按下面的结构放到 `data/`（也可以软链到已有的数据目录）：
@@ -42,6 +44,52 @@ python -m agent.cli members --theme 机器人 --date 20261216
 
 输出为 JSON，字段直接可被后续 LLM 工具层消费。
 
+## 工具服务（P1）
+
+同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用：
+
+```bash
+.venv/bin/uvicorn agent.api:app --port 8010
+# OpenAPI: http://127.0.0.1:8010/openapi.json
+# Swagger: http://127.0.0.1:8010/docs
+```
+
+| 端点 | 说明 |
+|---|---|
+| `GET /health` | 服务和数据可用性 |
+| `GET /days` | 有快照的交易日 |
+| `GET /tools/sentiment?date=` | 情绪温度 |
+| `GET /tools/ranking?date=` | 题材排名 |
+| `GET /tools/breadth?date=` | 10 日成员涨跌 |
+| `GET /tools/ladder?date=&top_n=` | 连板天梯 |
+| `GET /tools/members?theme=&date=&window=` | 题材成员 |
+| `GET /tools/summary?date=` | 以上四块的最小上下文 |
+
+`date` 缺省为最新交易日；格式错返回 422，日期无数据返回 404，数据文件缺失返回 503。所有端点只读。
+
+## 单 Agent（DeepSeek）
+
+```bash
+export DEEPSEEK_API_KEY=sk-...        # 或写入 ~/.config/deepseek/api_key（chmod 600）
+.venv/bin/python -m agent.agent "2026-12-18 的情绪和题材排名"
+.venv/bin/python -m agent.agent "机器人近 10 日有哪些成员？" --trace
+```
+
+模型走 OpenAI 兼容的 `https://api.deepseek.com/v1`，默认 `deepseek-flash`；
+可用 `DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL` 覆盖。Agent 只调用 `agent/tools.py`
+的只读工具，最多 4 步；未接新闻/RAG，问到原因时会明确说明数据不足。
+模型名不确定时先跑 `python -m agent.agent --list-models` 看账号可用 ID。
+
+## 评测
+
+```bash
+.venv/bin/python eval/run.py          # 确定性工具基线
+.venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
+```
+
+50 题金标里 44 题当前可评（确定性工具），6 题（拒答/RAG）由单 Agent 评测。
+报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
+
 ## 目录
 
 ```text
@@ -62,8 +110,14 @@ analysis/
   strong_seal_auction.py 强封票的竞价额/昨日成交额
 agent/
   tools.py              只读查询工具
+  api.py                FastAPI 工具端点（P1）
+  schemas.py            Pydantic 请求/响应契约
+  tool_specs.py         LLM function schema + 进程内调度
+  agent.py              DeepSeek 单 Agent 循环
   cli.py                命令行入口
-  prompts.py            agent 系统提示（后续接 LLM 用）
+  prompts.py            agent 系统提示
+eval/                   50 题金标与评测脚本
+tests/                  工具契约测试
 theme_dict.json         自动学到的题材
 theme_synonyms.json     自动归并的同义词
 ```

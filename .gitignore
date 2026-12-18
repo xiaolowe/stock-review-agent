@@ -18,3 +18,9 @@ venv/
 
 # 本地生成的关键词文档，不公开
 题材关键词表.md
+
+# 评测产物：可重跑，不入库
+eval/report.md
+eval/report.json
+eval/agent_report.md
+eval/agent_report.json

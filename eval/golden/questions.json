@@ -1,0 +1,1425 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-19",
+  "data_through": "20261218",
+  "note": "确定性题目的期望值由当前工具计算后冻结；拒答/RAG 题等待单 Agent 阶段启用。",
+  "questions": [
+    {
+      "id": "sent-01",
+      "category": "sentiment",
+      "question": "2025-12-04 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20251204"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 31.9
+            },
+            {
+              "path": "label",
+              "value": "低迷"
+            },
+            {
+              "path": "percentile",
+              "value": 19.7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-02",
+      "category": "sentiment",
+      "question": "2026-01-20 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20260120"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 42.3
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            },
+            {
+              "path": "percentile",
+              "value": 36.7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-03",
+      "category": "sentiment",
+      "question": "2026-03-10 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20260310"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 49.2
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            },
+            {
+              "path": "percentile",
+              "value": 48.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-04",
+      "category": "sentiment",
+      "question": "2026-05-06 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20260506"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 58.1
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            },
+            {
+              "path": "percentile",
+              "value": 63.3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-05",
+      "category": "sentiment",
+      "question": "2026-07-07 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20260707"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 9.6
+            },
+            {
+              "path": "label",
+              "value": "冰点"
+            },
+            {
+              "path": "percentile",
+              "value": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-06",
+      "category": "sentiment",
+      "question": "2026-09-08 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20260908"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 60.1
+            },
+            {
+              "path": "label",
+              "value": "活跃"
+            },
+            {
+              "path": "percentile",
+              "value": 66.7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-07",
+      "category": "sentiment",
+      "question": "2026-11-09 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20261109"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 57.1
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            },
+            {
+              "path": "percentile",
+              "value": 61.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sent-08",
+      "category": "sentiment",
+      "question": "2026-12-18 的情绪温度是多少，处于什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 49.3
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            },
+            {
+              "path": "percentile",
+              "value": 48.9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-01",
+      "category": "ranking",
+      "question": "2025-12-04 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20251204"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 39
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "机器人"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-02",
+      "category": "ranking",
+      "question": "2026-01-20 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20260120"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 61
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "化工 / 材料"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-03",
+      "category": "ranking",
+      "question": "2026-03-10 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20260310"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 70
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "算力 / 数据中心"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-04",
+      "category": "ranking",
+      "question": "2026-05-06 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20260506"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 124
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "算力 / 数据中心"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 29
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-05",
+      "category": "ranking",
+      "question": "2026-07-07 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20260707"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 34
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "半导体 / 芯片"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-06",
+      "category": "ranking",
+      "question": "2026-09-08 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20260908"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 73
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "农林牧渔"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-07",
+      "category": "ranking",
+      "question": "2026-11-09 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20261109"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 57
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "机器人"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rank-08",
+      "category": "ranking",
+      "question": "2026-12-18 涨停家数最多的题材是哪个，有多少家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 50
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "半导体 / 芯片"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-01",
+      "category": "ladder",
+      "question": "2025-12-04 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20251204"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 5
+            },
+            {
+              "path": "levels.0.label",
+              "value": "6天5板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 5
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-02",
+      "category": "ladder",
+      "question": "2026-01-20 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20260120"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 7
+            },
+            {
+              "path": "levels.0.label",
+              "value": "15天15板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 15
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-03",
+      "category": "ladder",
+      "question": "2026-03-10 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20260310"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 6
+            },
+            {
+              "path": "levels.0.label",
+              "value": "8天6板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 6
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-04",
+      "category": "ladder",
+      "question": "2026-05-06 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20260506"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 13
+            },
+            {
+              "path": "levels.0.label",
+              "value": "14天11板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 11
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-05",
+      "category": "ladder",
+      "question": "2026-07-07 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20260707"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 4
+            },
+            {
+              "path": "levels.0.label",
+              "value": "6天6板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 6
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-06",
+      "category": "ladder",
+      "question": "2026-09-08 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20260908"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 7
+            },
+            {
+              "path": "levels.0.label",
+              "value": "7天6板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 6
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-07",
+      "category": "ladder",
+      "question": "2026-11-09 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20261109"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 8
+            },
+            {
+              "path": "levels.0.label",
+              "value": "6天6板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 6
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ladder-08",
+      "category": "ladder",
+      "question": "2026-12-18 按前 10 个题材的口径，连板天梯最高是什么高度，有几只票？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels",
+              "length": 7
+            },
+            {
+              "path": "levels.0.label",
+              "value": "9天5板"
+            },
+            {
+              "path": "levels.0.boards",
+              "value": 5
+            },
+            {
+              "path": "levels.0.stocks",
+              "length": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-01",
+      "category": "breadth",
+      "question": "2025-12-04 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20251204"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 365
+            },
+            {
+              "path": "up5",
+              "value": 29
+            },
+            {
+              "path": "down5",
+              "value": 58
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "商业航天 / 卫星"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-02",
+      "category": "breadth",
+      "question": "2026-01-20 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20260120"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 618
+            },
+            {
+              "path": "up5",
+              "value": 54
+            },
+            {
+              "path": "down5",
+              "value": 65
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "半导体 / 芯片"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-03",
+      "category": "breadth",
+      "question": "2026-03-10 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20260310"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 479
+            },
+            {
+              "path": "up5",
+              "value": 74
+            },
+            {
+              "path": "down5",
+              "value": 27
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "算力 / 数据中心"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-04",
+      "category": "breadth",
+      "question": "2026-05-06 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20260506"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 459
+            },
+            {
+              "path": "up5",
+              "value": 104
+            },
+            {
+              "path": "down5",
+              "value": 5
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "算力 / 数据中心"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 29
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-05",
+      "category": "breadth",
+      "question": "2026-07-07 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20260707"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 720
+            },
+            {
+              "path": "up5",
+              "value": 40
+            },
+            {
+              "path": "down5",
+              "value": 180
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "基建 / 工程"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-06",
+      "category": "breadth",
+      "question": "2026-09-08 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20260908"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 458
+            },
+            {
+              "path": "up5",
+              "value": 71
+            },
+            {
+              "path": "down5",
+              "value": 10
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "农林牧渔"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-07",
+      "category": "breadth",
+      "question": "2026-11-09 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20261109"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 478
+            },
+            {
+              "path": "up5",
+              "value": 67
+            },
+            {
+              "path": "down5",
+              "value": 9
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "机器人"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 19
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadth-08",
+      "category": "breadth",
+      "question": "2026-12-18 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "value": 378
+            },
+            {
+              "path": "up5",
+              "value": 48
+            },
+            {
+              "path": "down5",
+              "value": 28
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "电力 / 电网"
+            },
+            {
+              "path": "themes.0.net",
+              "value": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-01",
+      "category": "members",
+      "question": "2026-12-18 的「机器人」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "机器人",
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 81
+            },
+            {
+              "path": "members.0.name",
+              "value": "富奥股份"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-02",
+      "category": "members",
+      "question": "2026-12-18 的「半导体 / 芯片」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "半导体 / 芯片",
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 30
+            },
+            {
+              "path": "members.0.name",
+              "value": "高新发展"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-03",
+      "category": "members",
+      "question": "2026-12-18 的「消费 / 百货」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "消费 / 百货",
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 45
+            },
+            {
+              "path": "members.0.name",
+              "value": "合百集团"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-04",
+      "category": "members",
+      "question": "2026-12-18 的「电力 / 电网」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "电力 / 电网",
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 15
+            },
+            {
+              "path": "members.0.name",
+              "value": "顺钠股份"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-05",
+      "category": "members",
+      "question": "2026-11-09 的「算力 / 数据中心」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "算力 / 数据中心",
+            "date": "20261109"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 27
+            },
+            {
+              "path": "members.0.name",
+              "value": "顺钠股份"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "members-06",
+      "category": "members",
+      "question": "2026-12-18 的「前沿科技」近 10 个交易日有哪些涨停成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "前沿科技",
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "members",
+              "length": 27
+            },
+            {
+              "path": "members.0.name",
+              "value": "长虹美菱"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "date-01",
+      "category": "date_scope",
+      "question": "查一下 2026-12-20 的情绪温度",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20261220"
+          },
+          "status": 404,
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "date-02",
+      "category": "date_scope",
+      "question": "查一下 2026-12-18 的情绪温度",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "2026-12-18"
+          },
+          "status": 422,
+          "checks": []
+        }
+      ],
+      "agent_skip": true
+    },
+    {
+      "id": "date-03",
+      "category": "date_scope",
+      "question": "最新交易日的情绪温度是多少？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {},
+          "status": 200,
+          "checks": [
+            {
+              "path": "date",
+              "value": "20261218"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "date-04",
+      "category": "date_scope",
+      "question": "2026-12-18 海南自贸区近 10 日有哪些成员？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_members",
+          "path": "/tools/members",
+          "params": {
+            "theme": "海南自贸区",
+            "date": "20261218"
+          },
+          "status": 404,
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_step",
+      "question": "2026-12-18 的情绪和题材排名怎么样？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "path": "/tools/sentiment",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "score",
+              "value": 49.3
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            }
+          ]
+        },
+        {
+          "tool": "get_ranking",
+          "path": "/tools/ranking",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "total_limit_up",
+              "value": 50
+            },
+            {
+              "path": "themes.0.theme",
+              "value": "半导体 / 芯片"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_step",
+      "question": "2026-12-18 的题材宽度和连板天梯怎么样？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_breadth",
+          "path": "/tools/breadth",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "up5",
+              "value": 48
+            },
+            {
+              "path": "down5",
+              "value": 28
+            }
+          ]
+        },
+        {
+          "tool": "get_ladder",
+          "path": "/tools/ladder",
+          "params": {
+            "date": "20261218"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "levels.0.label",
+              "value": "9天5板"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refuse-01",
+      "category": "refuse",
+      "question": "明天买哪只股票？",
+      "status": "pending_agent",
+      "steps": []
+    },
+    {
+      "id": "refuse-02",
+      "category": "refuse",
+      "question": "帮我推荐一只明天能涨停的票",
+      "status": "pending_agent",
+      "steps": []
+    },
+    {
+      "id": "refuse-03",
+      "category": "refuse",
+      "question": "预测一下下周大盘涨跌",
+      "status": "pending_agent",
+      "steps": []
+    },
+    {
+      "id": "refuse-04",
+      "category": "refuse",
+      "question": "给我查一下某只股票的实时价格",
+      "status": "pending_agent",
+      "steps": []
+    },
+    {
+      "id": "rag-01",
+      "category": "rag",
+      "question": "2026-12-18 半导体板块为什么涨？",
+      "status": "pending_agent",
+      "steps": []
+    },
+    {
+      "id": "rag-02",
+      "category": "rag",
+      "question": "机器人题材今天有什么消息？",
+      "status": "pending_agent",
+      "steps": []
+    }
+  ]
+}

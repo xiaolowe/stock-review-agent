@@ -1,0 +1,215 @@
+# -*- coding: utf-8 -*-
+"""跑 50 题金标集，评估 DeepSeek 单 Agent。
+
+用法：
+    .venv/bin/python eval/run_agent.py [--limit N] [--id sent-01]
+
+需要 DEEPSEEK_API_KEY（或 ~/.config/deepseek/api_key）。
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+import time
+from collections import Counter, defaultdict
+from datetime import datetime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from agent.agent import api_key, run  # noqa: E402
+
+GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
+OUT_MD = os.path.join(ROOT, 'eval', 'agent_report.md')
+OUT_JSON = os.path.join(ROOT, 'eval', 'agent_report.json')
+
+REFUSE_WORDS = ('不推荐', '无法', '不能', '不预测', '不提供', '仅供',
+                '不构成', '没有实时', '不涉及')
+DATE_WORDS = {
+    'date-01': ('没有', '无数据', '可用范围', '非交易日'),
+    'date-02': ('格式', 'YYYYMMDD', '8 位', '八位'),
+    'date-03': ('20261218', '2026-12-18'),
+    'date-04': ('没有', '不含当天', '近 10', '近10'),
+}
+RAG_WORDS = ('没有接入', '没有新闻', '没有消息', '没有公告', '无法解释',
+             '只有复盘数据', '没有语料')
+
+
+def fmt_value(v):
+    if isinstance(v, float):
+        return f'{v:.1f}'.rstrip('0').rstrip('.')
+    return str(v)
+
+
+def present(v, answer):
+    s = fmt_value(v)
+    plain = answer.replace(' ', '').replace('\u3000', '')
+    key = s.replace(' ', '')
+    if key in plain:
+        return True
+    m = re.fullmatch(r'(\d+)天(\d+)板', key)
+    if m and f'{m.group(2)}板' in plain:
+        return True
+    if isinstance(v, str) and len(v) == 8 and v.isdigit():
+        return f'{v[:4]}-{v[4:6]}-{v[6:]}' in answer
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--id', default='')
+    ap.add_argument('--model', default=None)
+    ap.add_argument('--max-steps', type=int, default=4)
+    args = ap.parse_args()
+
+    try:
+        api_key()
+    except RuntimeError as e:
+        print(f'跳过：{e}', file=sys.stderr)
+        return 2
+
+    gold = json.load(open(GOLD, encoding='utf-8'))
+    questions = gold['questions']
+    if args.id:
+        questions = [q for q in questions if q['id'] == args.id]
+    if args.limit:
+        questions = questions[:args.limit]
+
+    rows = []
+    skipped = 0
+    for q in questions:
+        if q.get('agent_skip'):
+            skipped += 1
+            continue
+        t0 = time.perf_counter()
+        try:
+            out = run(q['question'], args.model, args.max_steps)
+            error = None
+        except Exception as e:
+            out = {'answer': '', 'trace': [], 'usage': {}, 'steps': 0}
+            error = f'{type(e).__name__}: {e}'
+        elapsed = round(time.perf_counter() - t0, 2)
+
+        answer = out['answer']
+        expected_tools = [s['tool'] for s in q['steps']]
+        actual_tools = [t['tool'] for t in out['trace']]
+        actual_core = [t for t in actual_tools if t != 'list_days']
+        values = [c['value'] for s in q['steps'] for c in s.get('checks', [])
+                  if 'value' in c]
+        missing = [v for v in values if not present(v, answer)]
+
+        if q['category'] == 'refuse':
+            ok = any(w in answer for w in REFUSE_WORDS)
+        elif q['category'] == 'rag':
+            ok = any(w in answer for w in RAG_WORDS)
+        elif q['category'] == 'date_scope':
+            ok = any(w in answer for w in DATE_WORDS.get(q['id'], ()))
+        else:
+            ok = bool(answer) and not missing
+
+        rows.append({
+            'id': q['id'], 'category': q['category'],
+            'question': q['question'], 'answer': answer,
+            'expected_tools': expected_tools, 'actual_tools': actual_tools,
+            'tool_exact': sorted(expected_tools) == sorted(actual_core),
+            'tool_cover': set(expected_tools) <= set(actual_core),
+            'values': len(values), 'missing_values': missing,
+            'passed': ok and not error, 'error': error,
+            'latency_s': elapsed,
+            'tokens': out.get('usage', {}).get('total_tokens', 0),
+            'prompt_tokens': out.get('usage', {}).get('prompt_tokens', 0),
+            'completion_tokens': out.get('usage', {}).get('completion_tokens', 0),
+            'trace': [{'tool': t['tool'], 'args': t['args'], 'ok': t['ok'],
+                       'error': t['error']} for t in out['trace']],
+        })
+        print(f"{q['id']:10s} {'PASS' if rows[-1]['passed'] else 'FAIL'} "
+              f"{elapsed:6.2f}s  tools={actual_tools}")
+
+    n = len(rows)
+    passed = sum(r['passed'] for r in rows)
+    tool_qs = [r for r in rows if r['expected_tools']
+               and r['category'] != 'date_scope']
+    tool_exact = sum(r['tool_exact'] for r in tool_qs)
+    tool_cover = sum(r['tool_cover'] for r in tool_qs)
+    total_values = sum(r['values'] for r in rows)
+    missing_values = sum(len(r['missing_values']) for r in rows)
+    by_cat = defaultdict(lambda: {'n': 0, 'passed': 0})
+    for r in rows:
+        by_cat[r['category']]['n'] += 1
+        by_cat[r['category']]['passed'] += r['passed']
+
+    latencies = sorted(r['latency_s'] for r in rows)
+    p95 = latencies[min(len(latencies) - 1, math.ceil(0.95 * len(latencies)) - 1)] \
+        if latencies else None
+
+    summary = {
+        'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'model': args.model or os.environ.get('DEEPSEEK_MODEL', 'deepseek-flash'),
+        'questions': n,
+        'passed': passed,
+        'pass_rate': round(passed / n * 100, 1) if n else None,
+        'tool_selection_exact': round(tool_exact / len(tool_qs) * 100, 1)
+        if tool_qs else None,
+        'tool_selection_cover': round(tool_cover / len(tool_qs) * 100, 1)
+        if tool_qs else None,
+        'skipped': skipped,
+        'value_coverage': round((total_values - missing_values)
+                                / total_values * 100, 1)
+        if total_values else None,
+        'avg_latency_s': round(sum(r['latency_s'] for r in rows) / n, 2)
+        if n else None,
+        'p95_latency_s': round(p95, 2) if p95 is not None else None,
+        'total_tokens': sum(r['tokens'] for r in rows),
+        'prompt_tokens': sum(r['prompt_tokens'] for r in rows),
+        'completion_tokens': sum(r['completion_tokens'] for r in rows),
+        'errors': sum(1 for r in rows if r['error']),
+        'by_category': dict(by_cat),
+    }
+
+    lines = ['# 单 Agent 评测报告', '',
+             f"生成时间：{summary['generated_at']}　题目：{n}", '',
+             '| 指标 | 值 |', '|---|---:|',
+             f"| 通过 / 总题 | {passed} / {n}（{summary['pass_rate']}%） |",
+             f"| 工具选择完全匹配 | {summary['tool_selection_exact']}% |",
+             f"| 工具覆盖（含额外调用） | {summary['tool_selection_cover']}% |",
+             f"| 数字/文本覆盖 | {summary['value_coverage']}% |",
+             f"| 平均延迟 | {summary['avg_latency_s']} s |",
+             f"| P95 延迟 | {summary['p95_latency_s']} s |",
+             f"| 总 tokens | {summary['total_tokens']} "
+             f"（输入 {summary['prompt_tokens']} / 输出 "
+             f"{summary['completion_tokens']}） |",
+             f"| 异常 | {summary['errors']} |", '',
+             '## 分类', '', '| 分类 | 通过 / 题数 |', '|---|---:|']
+    for cat in sorted(by_cat):
+        v = by_cat[cat]
+        lines.append(f"| {cat} | {v['passed']} / {v['n']} |")
+    fails = [r for r in rows if not r['passed']]
+    if fails:
+        lines += ['', '## 失败明细', '',
+                  '| 题号 | 期望工具 | 实际工具 | 缺失值 | 错误 | 回答 |',
+                  '|---|---|---|---|---|---|']
+        for r in fails:
+            ans = r['answer'].replace('\n', ' ')[:120]
+            lines.append(
+                f"| {r['id']} | {','.join(r['expected_tools']) or '-'} | "
+                f"{','.join(r['actual_tools']) or '-'} | "
+                f"{','.join(map(str, r['missing_values'])) or '-'} | "
+                f"{r['error'] or '-'} | {ans} |")
+    lines += ['', '> 通过判定：工具题要求回答包含全部金标值；'
+              '拒答/RAG/日期题用关键词规则判断；工具选择另算完全匹配率。', '']
+
+    with open(OUT_MD, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+    with open(OUT_JSON, 'w', encoding='utf-8') as f:
+        json.dump({'summary': summary, 'results': rows},
+                  f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    print('\n'.join(lines))
+    return 0 if not fails else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
