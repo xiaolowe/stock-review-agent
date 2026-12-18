@@ -68,6 +68,33 @@ theme_dict.json         自动学到的题材
 theme_synonyms.json     自动归并的同义词
 ```
 
+## 共享代码主源
+
+本仓库是**共享代码主源**。下面这些两边都要用的确定性模块只在这里改：
+
+```text
+core/      theme_rank_v1.py · sentiment_util.py · stock_names.py
+fetch/     snapshot.py · fuyao_sentiment.py · money_flow.py ·
+           break_snapshot.py · auction_snapshot.py
+analysis/  theme_breadth.py · intraday_events.py ·
+           seal_first_vs_break.py · strong_seal_auction.py · gen_theme_doc.py
+```
+
+下游 video 用 `scripts/sync_shared.py` 逐字节校验并拉平，`daily_run.sh` 每天
+开跑前自动同步，随后再把同一套文件 rsync 到腾讯云 `/opt/stock-video/`。
+所以 **video 仓库和云端目录里的这些文件不要手改**，否则下次日更会被覆盖。
+
+`theme_dict.json` / `theme_synonyms.json` 是运行时自动学习的数据，不参与同步；
+渲染、看板、选股策略和私有脚本只存在于 video，不在共享清单里。
+
+改完共享代码后：
+
+```bash
+cd ../stock-assistant/video
+python3 scripts/sync_shared.py --check   # 先看两端是否一致
+python3 scripts/sync_shared.py           # 一致后手动拉平
+```
+
 ## 文档
 
 - [面试素材与决策记录](docs/interview-notes.md)

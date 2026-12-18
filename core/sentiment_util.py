@@ -15,6 +15,9 @@ for _d in ('core', 'fetch', 'analysis', 'render'):
 收缩公式 (涨停 + m·p0) / (触板 + m)：m 由「日间真实方差 vs 抽样噪声」反推得 26，
 p0 取全年封板率中位数。样本越小的日子越往常态靠，既避免「冷清日封板率 80%」的假象，
 又让「一半炸掉」的日子降得下来。
+
+全市场涨>5% / 跌<-5% 的「5%宽度」来自 data/breadth5.csv，作为独立指标展示，
+暂不参与上面的四项温度平均。
 """
 import csv
 import os
@@ -30,6 +33,8 @@ METRICS = [
 ]
 
 SHRINK_M = 26    # 收缩强度：由全年「日间真实方差 / 抽样噪声」反推得出
+BREADTH5 = os.path.join(ROOT, 'data', 'breadth5.csv')
+BREADTH_RISK = 15.0  # 涨5占比低于此值：全市场明显亏钱效应
 
 LABELS = [(20, '冰点'), (40, '低迷'), (60, '温和'), (80, '活跃'), (101, '亢奋')]
 
@@ -93,6 +98,25 @@ def raw_counts(date):
     return None
 
 
+def breadth5(date):
+    """全市场涨/跌 5% 宽度；breadth5.csv 没覆盖该日时返回 None。"""
+    if not os.path.exists(BREADTH5):
+        return None
+    with open(BREADTH5, encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            if r.get('日期') != str(date):
+                continue
+            return {
+                'up': int(r['涨5家数']),
+                'down': int(r['跌5家数']),
+                'net': int(r['净5']),
+                'ratio': float(r['涨5占比']) if r.get('涨5占比') else None,
+                'net_ratio': float(r['净5占比']) if r.get('净5占比') else None,
+                'total': int(r['有效家数']),
+            }
+    return None
+
+
 def _series(rows):
     def nums(key):
         return [float(r[key]) for r in rows if r.get(key) not in ('', None)]
@@ -133,7 +157,7 @@ def sentiment(date):
 
 
 def sentiment_detail(date, recent=10):
-    """审计报告用的明细：四个指标、近一年极值、最近 N 天走势。"""
+    """审计报告用的明细：四个温度指标、5%宽度、近一年极值、最近 N 天走势。"""
     rows = _load()
     if not rows:
         return None
@@ -169,10 +193,14 @@ def sentiment_detail(date, recent=10):
 
     hot = max(scored, key=lambda x: x[1])
     cold = min(scored, key=lambda x: x[1])
+    b5 = breadth5(date)
     return {
         'date': date, 'score': score, 'label': _label(score),
         'pctile': pctile, 'days': len(scored),
         'pct_below': below, 'metrics': metrics, 'hot': hot, 'cold': cold,
+        'breadth5': b5,
+        'breadth5_risk': bool(b5 and b5['ratio'] is not None
+                              and b5['ratio'] < BREADTH_RISK),
         'recent': scored[-recent:],
     }
 
@@ -291,6 +319,17 @@ def sentiment_markdown(date):
         else:
             pct = f"{m['pct']:.1f}%（{m['below']}/{m['n']}）"
         lines.append(f"| {m['name']} | {val} | {med} | {pct} | {m['direction']} |")
+
+    b = d.get('breadth5')
+    if b:
+        ratio = f"{b['ratio']:.1f}%" if b['ratio'] is not None else '-'
+        risk = (f"，**宽度风险**（低于 {BREADTH_RISK:.0f}%）"
+                if d.get('breadth5_risk') else '')
+        lines += ['', f"**5%宽度（未计入温度）**：涨>5% **{b['up']}** 家 · "
+                 f"跌<-5% **{b['down']}** 家 · 净差 **{b['net']:+d}** · "
+                 f"涨5占比 **{ratio}** · 有效 {b['total']} 只{risk}", '']
+    else:
+        lines += ['', '**5%宽度（未计入温度）**：暂无全市场收盘数据', '']
 
     hot_d, hot_s = d['hot']
     cold_d, cold_s = d['cold']

@@ -171,25 +171,34 @@ def markdown(day=''):
     if not d:
         return ''
     day = d['day']
+    themes = [x for x in d['themes'] if x['n'] > 10]
+    if not themes:
+        return (f'## 题材 10 日成员涨跌\n\n'
+                f'窗口 {d["win"][0]}~{d["win"][-1]}，没有 10 日成员超过 10 只的题材。')
+    total = sum(x['n'] for x in themes)
+    covered = sum(x['covered'] for x in themes)
+    up = sum(x['up'] for x in themes)
+    down = sum(x['down'] for x in themes)
     lines = [f'## 题材 10 日成员涨跌', '',
-             f"窗口 {d['win'][0]}~{d['win'][-1]}，成员 {d['total']} 只"
-             f"（{len(d['themes'])} 个题材），涨幅覆盖 {d['covered']}/{d['total']}。",
-             f"全部成员：涨 >5% **{d['up']}** 只，跌 >5% **{d['down']}** 只，"
-             f"净差 {d['up'] - d['down']:+d}。", '',
+             f"窗口 {d['win'][0]}~{d['win'][-1]}，纳入 {total} 只"
+             f"（{len(themes)} 个题材，仅列 10 日成员 >10 只），"
+             f"涨幅覆盖 {covered}/{total}。",
+             f"纳入题材成员：涨 >5% **{up}** 只，跌 <-5% **{down}** 只，"
+             f"净差 {up - down:+d}。", '',
              '| 题材 | 10日成员 | 涨>5% | 跌>5% | 净差 | 平均涨幅 |',
              '|---|---:|---:|---:|---:|---:|']
-    for x in d['themes']:
+    for x in themes:
         avg = f"{x['avg']:+.2f}%" if x['avg'] is not None else '-'
         lines.append(f"| {x['theme']} | {x['n']} | {x['up']} | {x['down']} | "
                      f"{x['net']:+d} | {avg} |")
-    top = d['themes'][:5]
-    low = d['themes'][-5:][::-1]
+    top = themes[:5]
+    low = themes[-5:][::-1]
     lines += ['', '**净差前五**：' + '、'.join(
         f"{x['theme']}（+{x['up']}/-{x['down']}）" for x in top),
         '', '**净差后五**：' + '、'.join(
             f"{x['theme']}（+{x['up']}/-{x['down']}）" for x in low), '',
-        '> 涨幅 >5% / <-5% 为严格大于；成员按近 10 个交易日（不含当天）的'
-        '涨停记录去重，ST/退市已剔除。', '']
+        '> 仅统计 10 日成员 >10 只的题材；涨幅 >5% / <-5% 为严格大于；'
+        '成员按近 10 个交易日（不含当天）的涨停记录去重，ST/退市已剔除。', '']
     return '\n'.join(lines)
 
 
