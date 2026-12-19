@@ -69,6 +69,8 @@
   - 边界怎么定？契约怎么保证不漂移？
   - 如果团队只有 2 个人，你还会这么拆吗？
 
+> 决策记录：[ADR 0001](adr/0001-java-python-split.md)
+
 ## P1：工具契约与单 Agent（已完成）
 
 - **已完成（2026-12-18）**：FastAPI + Pydantic 契约，6 个工具端点 + `/health` `/days`；OpenAPI 自动生成；8 条契约测试覆盖形状、关键数字、404/422。
@@ -91,6 +93,9 @@
 - **方案选项**：LLM 读 CSV / Python 工具返回 JSON / Java 重写数据逻辑。
 - **选择**：Python FastAPI 包装现有 `agent/tools.py`，OpenAPI + Pydantic schema；Java 只调用。
 - **对应面试题**：工具怎么设计？参数错了怎么办？超时怎么降级？怎么防止 LLM 编数字？
+
+> 决策记录：[ADR 0002](adr/0002-readonly-tool-contract.md)、
+> [ADR 0003](adr/0003-otel-trace-and-cache.md)
 
 ## P2：评测与可观测（待实现后补）
 

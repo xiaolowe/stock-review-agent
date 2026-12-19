@@ -193,6 +193,7 @@ python3 scripts/sync_shared.py           # 一致后手动拉平
 ## 文档
 
 - [面试素材与决策记录](docs/interview-notes.md)
+- [架构决策记录（ADR）](docs/adr/)
 - [指标日志](docs/metrics.md)
 - [失败案例集](docs/failure-cases.md)
 
