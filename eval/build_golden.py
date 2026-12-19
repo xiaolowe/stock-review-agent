@@ -95,8 +95,8 @@ def main():
         top = b['themes'][0]
         questions.append(q(
             f'breadth-{i:02d}', 'breadth',
-            f'{human(day)} 的题材 10 日成员里，涨>5% 和跌<-5% 各多少家？'
-            f'净差最大的题材是哪个？',
+            f'{human(day)} 的题材 10 日成员里，成员总数和有行情数据的'
+            f'覆盖数各多少？涨>5% 和跌<-5% 各多少家？净差最大的题材是哪个？',
             [step('get_breadth', '/tools/breadth', {'date': day},
                   [check('members', b['members']),
                    check('up5', b['up5']),

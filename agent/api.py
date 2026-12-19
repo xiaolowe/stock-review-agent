@@ -10,12 +10,17 @@ OpenAPI：
 
 边界：所有端点只读本地快照，不联网、不修改数据、不涉及交易。
 """
+import time
+from contextlib import asynccontextmanager
 from typing import Annotated
 
+from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse, RedirectResponse
+from opentelemetry.trace import Status, StatusCode
 
 from . import tools
+from .tracing import span, trace_id
 from .schemas import (
     BreadthOut,
     DaysOut,
@@ -27,16 +32,52 @@ from .schemas import (
     SummaryOut,
 )
 
+
+def _warm_caches():
+    day = tools.latest_day()
+    tools.summary(day)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    # 同步端点默认只有 40 个线程；压测 100 并发时会排队。
+    to_thread.current_default_thread_limiter().total_tokens = 200
+    # 多 worker 时每个进程都要建自己的缓存，否则首轮请求会重复算。
+    try:
+        await to_thread.run_sync(_warm_caches)
+    except Exception:
+        pass
+    yield
+
+
 app = FastAPI(
     title='A股复盘 Agent 工具层',
     version='0.1.0',
     description='只读、可复现的复盘数据工具。所有数字来自本地快照，不预测、不荐股。',
+    lifespan=lifespan,
 )
 
 DateQuery = Annotated[
     str,
     Query(pattern=r'^$|^\d{8}$', description='交易日 YYYYMMDD；缺省为最新交易日'),
 ]
+
+
+@app.middleware('http')
+async def trace_request(request, call_next):
+    t0 = time.perf_counter()
+    with span('http.request', **{'http.method': request.method,
+                                 'http.path': request.url.path}) as current:
+        response = await call_next(request)
+        current.set_attribute('http.status_code', response.status_code)
+        current.set_attribute('http.latency_ms',
+                              round((time.perf_counter() - t0) * 1000, 1))
+        current.set_status(Status(
+            StatusCode.ERROR if response.status_code >= 500 else StatusCode.OK))
+        tid = trace_id()
+        if tid:
+            response.headers['X-Trace-Id'] = tid
+        return response
 
 
 @app.exception_handler(FileNotFoundError)

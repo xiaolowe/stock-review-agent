@@ -59,10 +59,27 @@ def test_missing_day_404():
     assert '可用范围' in r.json()['detail']
 
 
+def test_breadth_distinguishes_members_and_covered():
+    r = client.get('/tools/breadth', params={'date': '20260908'})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['members'] == 458
+    assert d['covered'] == 457
+
+
 def test_unknown_theme_404():
     r = client.get('/tools/members',
                    params={'theme': '不存在的题材', 'date': '20261218'})
     assert r.status_code == 404
+
+
+def test_members_normalizes_theme_spacing():
+    r = client.get('/tools/members',
+                   params={'theme': '半导体/芯片', 'date': '20261218'})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['theme'] == '半导体 / 芯片'
+    assert d['members']
 
 
 def test_openapi_exposes_tool_paths():

@@ -9,8 +9,13 @@ eval/
   build_golden.py        生成 50 题题库（确定性期望值由当前工具计算后冻结）
   golden/questions.json  50 题金标
   run.py                 跑确定性基线，输出 report.md / report.json
+  run_agent.py           跑单 Agent，输出 agent_report.md / agent_report.json
+  stability.py           连续跑 N 次并汇总稳定性
+  load_test.py           只读工具服务并发压测
   report.md              最近一次运行报告（生成物）
   report.json            机器可读结果（生成物）
+  load_report.md         最近一次压测报告（生成物）
+  runs/                  稳定性复跑的原始结果（生成物，不入库）
 ```
 
 ## 运行
@@ -24,11 +29,32 @@ eval/
 单 Agent 评测（需要 DeepSeek key）：
 
 ```bash
-.venv/bin/python eval/run_agent.py [--limit N] [--id sent-01]
+.venv/bin/python eval/run_agent.py [--limit N] [--id sent-01] [--out PREFIX]
 ```
 
-输出 `eval/agent_report.md` / `agent_report.json`。判定规则：工具题要求回答包含全部金标值；
-工具选择另算完全匹配率；拒答/RAG/日期题用关键词规则；失败时退出码非 0。
+输出 `eval/agent_report.md` / `agent_report.json`（可用 `--out` 改前缀）。判定规则：
+工具题要求回答包含全部金标值；工具选择另算完全匹配率；拒答/RAG/日期题用关键词规则；
+失败时退出码非 0。每次运行都会生成 `trace_id`，对应 `data/traces/` 里的 span 树。
+
+稳定性复跑（默认 3 次）：
+
+```bash
+.venv/bin/python eval/stability.py --runs 3 --model deepseek-flash
+```
+
+输出 `eval/runs/<tag>/run-N.{md,json,log}` 和 `summary.{md,json}`，
+并汇总每次通过率、工具选择、延迟、tokens，以及逐题通过波动和工具集合变化。
+
+工具服务 100 并发压测：
+
+```bash
+.venv/bin/uvicorn agent.api:app --port 8011 --workers 4 &
+.venv/bin/python eval/load_test.py --concurrency 100 --requests 2000 \
+  --warmup-rounds 2
+```
+
+混合打 8 个只读端点，输出 QPS、成功率、P50/P95/P99 和分端点统计。
+默认 P95 目标 2s、成功率目标 99%，不达标时退出码非 0。
 
 ## 题库结构
 

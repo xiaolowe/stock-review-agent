@@ -74,12 +74,34 @@ def test_bad_json_arguments_do_not_crash():
 
 def test_max_steps_guard():
     def fake(messages, tools, model):
+        if not tools:
+            return _resp({'role': 'assistant',
+                          'content': '基于已有结果无法回答。'})
         return _resp({'role': 'assistant', 'content': None,
                       'tool_calls': [_call('list_days', {})]})
 
     out = run('一直调工具', chat_fn=fake, max_steps=2)
-    assert '超过 2 步' in out['answer']
+    assert out['answer'] == '基于已有结果无法回答。'
+    assert out['fallback'] is True
+    assert out['steps'] == 3
     assert len(out['trace']) == 2
+
+
+def test_max_steps_fallback_uses_tool_results():
+    def fake(messages, tools, model):
+        if not tools:
+            tool_text = [m['content'] for m in messages
+                         if m['role'] == 'tool']
+            assert any('49.3' in text for text in tool_text)
+            return _resp({'role': 'assistant', 'content': '49.3，温和。'})
+        return _resp({'role': 'assistant', 'content': None,
+                      'tool_calls': [_call('get_sentiment',
+                                           {'date': '20261218'})]})
+
+    out = run('情绪多少？', chat_fn=fake, max_steps=1)
+    assert out['fallback'] is True
+    assert '49.3' in out['answer']
+    assert out['steps'] == 2
 
 
 def test_dispatch_validates_bounds():

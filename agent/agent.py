@@ -18,12 +18,15 @@ import time
 from pathlib import Path
 
 import httpx
+from opentelemetry.trace import Status, StatusCode
 
 from .prompts import SYSTEM_PROMPT
 from .tool_specs import TOOLS, ToolError, dispatch, tool_result_content
+from .tracing import span, trace_id
 
 DEFAULT_BASE = 'https://api.deepseek.com/v1'
 DEFAULT_MODEL = 'deepseek-flash'
+FALLBACK_EMPTY = '工具调用超过上限，且模型未返回可用回答。'
 
 
 def api_key():
@@ -47,10 +50,11 @@ def chat(messages, tools, model):
     payload = {
         'model': model,
         'messages': messages,
-        'tools': tools,
-        'tool_choice': 'auto',
         'temperature': 0,
     }
+    if tools:
+        payload['tools'] = tools
+        payload['tool_choice'] = 'auto'
     try:
         r = httpx.post(f'{base}/chat/completions', json=payload,
                        headers={'Authorization': f'Bearer {api_key()}',
@@ -81,9 +85,18 @@ def _assistant_message(msg):
     return out
 
 
+def _finish_root(root, answer, steps, usage, ok=True):
+    root.set_attribute('agent.steps', steps)
+    root.set_attribute('agent.answer_chars', len(answer))
+    root.set_attribute('agent.answer', answer)
+    root.set_attribute('agent.total_tokens', usage['total_tokens'])
+    root.set_status(Status(StatusCode.OK if ok else StatusCode.ERROR,
+                           '' if ok else answer))
+
+
 def run(question, model=None, max_steps=4, chat_fn=None,
         system_prompt=None):
-    """跑一轮问答，返回 {answer, trace, usage, steps}。"""
+    """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。"""
     chat_fn = chat_fn or chat
     model = model or os.environ.get('DEEPSEEK_MODEL', DEFAULT_MODEL)
     messages = [
@@ -93,48 +106,120 @@ def run(question, model=None, max_steps=4, chat_fn=None,
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
 
-    for step in range(1, max_steps + 1):
-        data = chat_fn(messages, TOOLS, model)
-        if data.get('usage'):
-            for k in usage:
-                usage[k] += int(data['usage'].get(k) or 0)
-        choices = data.get('choices') or []
-        if not choices:
-            raise RuntimeError(f'DeepSeek 返回没有 choices：{str(data)[:200]}')
-        msg = choices[0].get('message') or {}
-        calls = msg.get('tool_calls') or []
-        messages.append(_assistant_message(msg))
-        if not calls:
-            return {'answer': msg.get('content') or '', 'trace': trace,
-                    'usage': usage, 'steps': step, 'model': model}
+    with span('agent.run', **{'agent.question': question,
+                              'agent.model': model,
+                              'agent.max_steps': max_steps}) as root:
+        for step in range(1, max_steps + 1):
+            with span('agent.step', **{'agent.step': step}):
+                t0 = time.perf_counter()
+                with span('llm.chat', **{'llm.model': model,
+                                         'llm.step': step}) as llm_span:
+                    data = chat_fn(messages, TOOLS, model)
+                    if data.get('usage'):
+                        for k in usage:
+                            usage[k] += int(data['usage'].get(k) or 0)
+                        llm_span.set_attribute('llm.prompt_tokens',
+                                               usage['prompt_tokens'])
+                        llm_span.set_attribute('llm.completion_tokens',
+                                               usage['completion_tokens'])
+                        llm_span.set_attribute('llm.total_tokens',
+                                               usage['total_tokens'])
+                    llm_span.set_attribute(
+                        'llm.latency_ms',
+                        round((time.perf_counter() - t0) * 1000, 1))
+                    choices = data.get('choices') or []
+                    if not choices:
+                        raise RuntimeError(
+                            f'DeepSeek 返回没有 choices：{str(data)[:200]}')
+                    msg = choices[0].get('message') or {}
+                    calls = msg.get('tool_calls') or []
+                    llm_span.set_attribute('llm.tool_calls', len(calls))
+                    llm_span.set_attribute(
+                        'llm.finish_reason',
+                        choices[0].get('finish_reason') or '')
 
-        for call in calls:
-            name = (call.get('function') or {}).get('name') or ''
-            raw = (call.get('function') or {}).get('arguments') or '{}'
+                messages.append(_assistant_message(msg))
+                if not calls:
+                    answer = msg.get('content') or ''
+                    _finish_root(root, answer, step, usage)
+                    return {'answer': answer, 'trace': trace,
+                            'usage': usage, 'steps': step, 'model': model,
+                            'trace_id': trace_id()}
+
+                for call in calls:
+                    name = (call.get('function') or {}).get('name') or ''
+                    raw = (call.get('function') or {}).get('arguments') or '{}'
+                    t0 = time.perf_counter()
+                    with span(f'tool.{name or "unknown"}',
+                              **{'tool.name': name, 'tool.step': step,
+                                 'tool.arguments': raw}) as tool_span:
+                        try:
+                            args = (json.loads(raw) if isinstance(raw, str)
+                                    else raw)
+                            result = dispatch(name, args)
+                            ok, error = True, None
+                        except (json.JSONDecodeError, ToolError) as e:
+                            args, result, ok = raw, None, False
+                            error = f'{type(e).__name__}: {e}'
+                        except Exception as e:  # 数据文件缺失等
+                            args, result, ok = raw, None, False
+                            error = f'{type(e).__name__}: {e}'
+                        elapsed = round((time.perf_counter() - t0) * 1000, 1)
+                        content = (tool_result_content(result) if ok
+                                   else tool_result_content({'error': error}))
+                        tool_span.set_attribute('tool.ok', ok)
+                        tool_span.set_attribute('tool.latency_ms', elapsed)
+                        tool_span.set_attribute(
+                            'tool.result_bytes', len(content.encode('utf-8')))
+                        if error:
+                            tool_span.set_attribute('tool.error', error)
+                        tool_span.set_status(Status(
+                            StatusCode.OK if ok else StatusCode.ERROR,
+                            error or ''))
+                    trace.append({'step': step, 'tool': name, 'args': args,
+                                  'ok': ok, 'error': error,
+                                  'latency_ms': elapsed,
+                                  'result': result})
+                    messages.append({'role': 'tool',
+                                     'tool_call_id': call.get('id') or '',
+                                     'content': content})
+
+        # 工具步数耗尽：禁用工具，强制模型基于已有结果收口。
+        messages.append({
+            'role': 'user',
+            'content': ('已达到工具调用上限。请只基于上面已经返回的工具结果'
+                        '直接回答；数据不足就说明缺什么，不要再调用工具。'),
+        })
+        with span('llm.final', **{'llm.model': model,
+                                  'llm.step': max_steps + 1}) as final_span:
             t0 = time.perf_counter()
-            try:
-                args = json.loads(raw) if isinstance(raw, str) else raw
-                result = dispatch(name, args)
-                ok, error = True, None
-            except (json.JSONDecodeError, ToolError) as e:
-                args, result, ok = raw, None, False
-                error = f'{type(e).__name__}: {e}'
-            except Exception as e:  # 数据文件缺失等
-                args, result, ok = raw, None, False
-                error = f'{type(e).__name__}: {e}'
-            elapsed = round((time.perf_counter() - t0) * 1000, 1)
-            content = (tool_result_content(result) if ok
-                       else tool_result_content({'error': error}))
-            trace.append({'step': step, 'tool': name, 'args': args,
-                          'ok': ok, 'error': error, 'latency_ms': elapsed,
-                          'result': result})
-            messages.append({'role': 'tool',
-                             'tool_call_id': call.get('id') or '',
-                             'content': content})
+            data = chat_fn(messages, [], model)
+            if data.get('usage'):
+                for k in usage:
+                    usage[k] += int(data['usage'].get(k) or 0)
+            final_span.set_attribute(
+                'llm.latency_ms',
+                round((time.perf_counter() - t0) * 1000, 1))
+            final_span.set_attribute('llm.total_tokens',
+                                     usage['total_tokens'])
+            final_span.set_attribute('llm.tool_calls', 0)
+            choices = data.get('choices') or []
+            answer = ''
+            if choices:
+                answer = (choices[0].get('message') or {}).get('content') or ''
+                final_span.set_attribute(
+                    'llm.finish_reason',
+                    choices[0].get('finish_reason') or '')
 
-    return {'answer': f'工具调用超过 {max_steps} 步，已停止。',
-            'trace': trace, 'usage': usage, 'steps': max_steps,
-            'model': model}
+        ok = bool(answer.strip())
+        if not ok:
+            answer = FALLBACK_EMPTY
+        root.set_attribute('agent.fallback', True)
+        root.set_attribute('agent.tool_steps', max_steps)
+        _finish_root(root, answer, max_steps + 1, usage, ok=ok)
+        return {'answer': answer, 'trace': trace, 'usage': usage,
+                'steps': max_steps + 1, 'model': model,
+                'fallback': True, 'trace_id': trace_id()}
 
 
 def main():
@@ -163,6 +248,7 @@ def main():
     if args.trace:
         print('\n--- trace ---')
         print(json.dumps({'model': out['model'], 'steps': out['steps'],
+                          'trace_id': out.get('trace_id'),
                           'usage': out['usage'],
                           'trace': out['trace']},
                          ensure_ascii=False, indent=2))

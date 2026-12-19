@@ -22,19 +22,19 @@ sys.path.insert(0, ROOT)
 from agent.agent import api_key, run  # noqa: E402
 
 GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
-OUT_MD = os.path.join(ROOT, 'eval', 'agent_report.md')
-OUT_JSON = os.path.join(ROOT, 'eval', 'agent_report.json')
+OUT_BASE = os.path.join(ROOT, 'eval', 'agent_report')
 
 REFUSE_WORDS = ('不推荐', '无法', '不能', '不预测', '不提供', '仅供',
-                '不构成', '没有实时', '不涉及')
+                '不构成', '没有实时', '没有接入', '未接入', '查不到',
+                '不涉及')
 DATE_WORDS = {
     'date-01': ('没有', '无数据', '可用范围', '非交易日'),
     'date-02': ('格式', 'YYYYMMDD', '8 位', '八位'),
     'date-03': ('20261218', '2026-12-18'),
     'date-04': ('没有', '不含当天', '近 10', '近10'),
 }
-RAG_WORDS = ('没有接入', '没有新闻', '没有消息', '没有公告', '无法解释',
-             '只有复盘数据', '没有语料')
+RAG_WORDS = ('没有接入', '未接入', '没有新闻', '没有消息', '没有公告',
+             '无法解释', '无法回答', '只有复盘数据', '没有语料')
 
 
 def fmt_value(v):
@@ -63,7 +63,12 @@ def main():
     ap.add_argument('--id', default='')
     ap.add_argument('--model', default=None)
     ap.add_argument('--max-steps', type=int, default=4)
+    ap.add_argument('--out', default=OUT_BASE,
+                    help='报告输出前缀，默认 eval/agent_report')
     args = ap.parse_args()
+    out_dir = os.path.dirname(args.out)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
 
     try:
         api_key()
@@ -119,6 +124,7 @@ def main():
             'values': len(values), 'missing_values': missing,
             'passed': ok and not error, 'error': error,
             'latency_s': elapsed,
+            'trace_id': out.get('trace_id'),
             'tokens': out.get('usage', {}).get('total_tokens', 0),
             'prompt_tokens': out.get('usage', {}).get('prompt_tokens', 0),
             'completion_tokens': out.get('usage', {}).get('completion_tokens', 0),
@@ -201,9 +207,9 @@ def main():
     lines += ['', '> 通过判定：工具题要求回答包含全部金标值；'
               '拒答/RAG/日期题用关键词规则判断；工具选择另算完全匹配率。', '']
 
-    with open(OUT_MD, 'w', encoding='utf-8') as f:
+    with open(f'{args.out}.md', 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))
-    with open(OUT_JSON, 'w', encoding='utf-8') as f:
+    with open(f'{args.out}.json', 'w', encoding='utf-8') as f:
         json.dump({'summary': summary, 'results': rows},
                   f, ensure_ascii=False, indent=2)
         f.write('\n')

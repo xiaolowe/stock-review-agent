@@ -49,9 +49,18 @@ python -m agent.cli members --theme 机器人 --date 20261216
 同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用：
 
 ```bash
-.venv/bin/uvicorn agent.api:app --port 8010
+.venv/bin/uvicorn agent.api:app --port 8010 --workers 4
 # OpenAPI: http://127.0.0.1:8010/openapi.json
 # Swagger: http://127.0.0.1:8010/docs
+```
+
+工具层对日级结果做 300 秒 TTL 缓存（`TOOLS_CACHE_TTL` 可改），每个 worker
+启动时预热；日更文件更新后最多等一个 TTL 刷新。100 并发、2000 请求压测：
+QPS 176.8，P95 1.49s，成功率 100%。
+
+```bash
+.venv/bin/python eval/load_test.py --concurrency 100 --requests 2000 \
+  --warmup-rounds 2
 ```
 
 | 端点 | 说明 |
@@ -77,14 +86,45 @@ export DEEPSEEK_API_KEY=sk-...        # 或写入 ~/.config/deepseek/api_key（c
 
 模型走 OpenAI 兼容的 `https://api.deepseek.com/v1`，默认 `deepseek-flash`；
 可用 `DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL` 覆盖。Agent 只调用 `agent/tools.py`
-的只读工具，最多 4 步；未接新闻/RAG，问到原因时会明确说明数据不足。
+的只读工具，最多 4 步；达到上限后会禁用工具、强制基于已有结果回答。
+未接新闻/RAG，问到原因时会明确说明数据不足。
 模型名不确定时先跑 `python -m agent.agent --list-models` 看账号可用 ID。
+
+## Trace（P1）
+
+每次 Agent 调用都会生成一棵 OpenTelemetry span 树，默认写入
+`data/traces/spans-YYYYMMDD.jsonl`：
+
+```text
+agent.run
+  └─ agent.step
+       ├─ llm.chat
+       └─ tool.get_sentiment / tool.get_ranking / ...
+```
+
+每行是一个 span，包含 `trace_id`、`span_id`、`parent_span_id`、`duration_ms`、
+`status`、`attributes` 和事件。CLI 的 `--trace` 会同时打印 `trace_id`；HTTP
+服务在每个响应头返回 `X-Trace-Id`，方便把一次请求和整棵 span 树对上。
+
+```bash
+TRACE_ENABLED=0 python -m agent.agent "..."          # 关闭落盘
+TRACE_DIR=/path/to/traces python -m agent.agent "..." # 改输出目录
+
+OTEL_EXPORTER_OTLP_ENDPOINT=https://cloud.langfuse.com/api/public/otel \
+OTEL_EXPORTER_OTLP_HEADERS='Authorization=Basic <base64>' \
+  python -m agent.agent "..."                        # 同时推 Langfuse/Jaeger
+```
+
+Langfuse 的 OTLP 地址：EU 区 `https://cloud.langfuse.com/api/public/otel`，
+US 区 `https://us.cloud.langfuse.com/api/public/otel`；header 用 public key 和
+secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ## 评测
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
+.venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
 50 题金标里 44 题当前可评（确定性工具），6 题（拒答/RAG）由单 Agent 评测。
@@ -114,6 +154,7 @@ agent/
   schemas.py            Pydantic 请求/响应契约
   tool_specs.py         LLM function schema + 进程内调度
   agent.py              DeepSeek 单 Agent 循环
+  tracing.py            OpenTelemetry span（JSONL / OTLP）
   cli.py                命令行入口
   prompts.py            agent 系统提示
 eval/                   50 题金标与评测脚本
