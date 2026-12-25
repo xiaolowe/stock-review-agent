@@ -112,6 +112,167 @@ TOOLS = [
             },
         },
     },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_series',
+            'description': '查区间序列（时间趋势）：逐交易日的情绪温度或涨停家数，'
+                           '附均值、中位数、最小/最大和首尾变化。'
+                           '用于趋势、走势、逐日变化类问题。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'metric': {'type': 'string',
+                               'enum': ['sentiment', 'limit_up_count'],
+                               'description': 'sentiment=情绪温度；limit_up_count=涨停家数'},
+                    'start': {'type': 'string',
+                              'description': '起始交易日 YYYYMMDD，可省略'},
+                    'end': {'type': 'string',
+                            'description': '结束交易日 YYYYMMDD，可省略'},
+                    'days': {'type': 'integer', 'minimum': 0, 'maximum': 250,
+                             'description': '取区间内最后 N 个交易日；与 start/end 可组合'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_extremes',
+            'description': '查区间极值：最热（top）或最冷（bottom）的 N 个交易日。'
+                           '用于「最冷/最热的几天」「哪天最高」类问题。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'metric': {'type': 'string',
+                               'enum': ['sentiment', 'limit_up_count'],
+                               'description': 'sentiment=情绪温度；limit_up_count=涨停家数'},
+                    'n': {'type': 'integer', 'minimum': 1, 'maximum': 50,
+                          'description': '返回几条，默认 5'},
+                    'order': {'type': 'string', 'enum': ['top', 'bottom'],
+                              'description': 'top=最热/最多；bottom=最冷/最少'},
+                    'start': {'type': 'string',
+                              'description': '起始交易日 YYYYMMDD，可省略'},
+                    'end': {'type': 'string',
+                            'description': '结束交易日 YYYYMMDD，可省略'},
+                    'days': {'type': 'integer', 'minimum': 0, 'maximum': 250,
+                             'description': '取区间内最后 N 个交易日；与 start/end 可组合'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_stats',
+            'description': '查区间统计：均值、中位数、最小/最大和首尾变化。'
+                           '用于「平均多少」「1 月比 2 月好吗」类问题（分两次调用再比较）。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'metric': {'type': 'string',
+                               'enum': ['sentiment', 'limit_up_count'],
+                               'description': 'sentiment=情绪温度；limit_up_count=涨停家数'},
+                    'start': {'type': 'string',
+                              'description': '起始交易日 YYYYMMDD，可省略'},
+                    'end': {'type': 'string',
+                            'description': '结束交易日 YYYYMMDD，可省略'},
+                    'days': {'type': 'integer', 'minimum': 0, 'maximum': 250,
+                             'description': '取区间内最后 N 个交易日；与 start/end 可组合'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_theme_series',
+            'description': '查某个题材在区间内的每日涨停家数和最高板，附统计和最热几天。'
+                           '用于「某题材走势」「今年哪几天最强」类问题。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'theme': {'type': 'string', 'description': '题材名，如 机器人'},
+                    'start': {'type': 'string', 'description': '起始交易日 YYYYMMDD'},
+                    'end': {'type': 'string', 'description': '结束交易日 YYYYMMDD'},
+                    'days': {'type': 'integer', 'minimum': 0, 'maximum': 250,
+                             'description': '取区间内最后 N 个交易日'},
+                },
+                'required': ['theme'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_screen',
+            'description': '按板数和封单金额筛选某日涨停股（已剔除 ST/退市）。'
+                           '用于「两连板且封单超过 1 亿」这类条件筛选。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string', 'description': '交易日 YYYYMMDD'},
+                    'boards_min': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                                   'description': '最低板数，默认 1'},
+                    'seal_amount_min': {'type': 'number', 'minimum': 0,
+                                        'description': '最低封单金额（元），默认 0'},
+                    'theme': {'type': 'string', 'description': '可选，限定题材'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_ranking_diff',
+            'description': '查最近 N 个交易日题材排名变化：升降幅、新进和掉出。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'days': {'type': 'integer', 'minimum': 2, 'maximum': 60,
+                             'description': '比较最近 N 个交易日，默认 3'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_run_length',
+            'description': '查指标从最新交易日往前连续满足条件的天数。'
+                           '用于「涨停家数连续多少天低于 50」类问题。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'metric': {'type': 'string',
+                               'enum': ['sentiment', 'limit_up_count']},
+                    'op': {'type': 'string',
+                           'enum': ['<', '<=', '>', '>=', '==', '!=']},
+                    'value': {'type': 'number', 'description': '比较阈值'},
+                    'end': {'type': 'string', 'description': '截止交易日，默认最新'},
+                },
+                'required': ['value'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_persistence',
+            'description': '查最近 N 个交易日里连续至少 K 天进入前 top 名的题材。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'days': {'type': 'integer', 'minimum': 2, 'maximum': 120,
+                             'description': '回看交易日数，默认 20'},
+                    'top': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                            'description': '前几名，默认 5'},
+                    'streak': {'type': 'integer', 'minimum': 2, 'maximum': 20,
+                               'description': '最少连续天数，默认 3'},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -139,6 +300,38 @@ def _int(args, key, default, low, high):
     if not low <= v <= high:
         raise ToolError(f'{key} 必须在 {low}~{high} 之间')
     return v
+
+
+def _num(args, key, default, low, high):
+    v = args.get(key, default)
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        raise ToolError(f'{key} 必须是数字')
+    if not low <= v <= high:
+        raise ToolError(f'{key} 必须在 {low}~{high} 之间')
+    return v
+
+
+def _range(args):
+    """区间参数：允许空、吃掉 - 和 /；只校验格式和先后，不要求是交易日。"""
+    out = []
+    for key in ('start', 'end'):
+        v = str(args.get(key) or '').strip().replace('-', '').replace('/', '')
+        if v and (len(v) != 8 or not v.isdigit()):
+            raise ToolError(f'{key} 必须是 YYYYMMDD')
+        out.append(v)
+    start, end = out
+    if start and end and start > end:
+        raise ToolError('start 不能晚于 end')
+    return start, end
+
+
+def _metric(args):
+    try:
+        return tools.metric_name(args.get('metric'))
+    except ValueError as e:
+        raise ToolError(str(e))
 
 
 def dispatch(name, args):
@@ -172,6 +365,78 @@ def dispatch(name, args):
         return out
     if name == 'get_summary':
         return tools.summary(_day(args.get('date')))
+    if name == 'get_series':
+        start, end = _range(args)
+        try:
+            out = tools.series(_metric(args), start, end,
+                               _int(args, 'days', 0, 0, 250))
+        except ValueError as e:
+            raise ToolError(str(e))
+        if out is None:
+            raise ToolError('该区间没有可用数据')
+        return out
+    if name == 'get_extremes':
+        start, end = _range(args)
+        try:
+            out = tools.extremes(_metric(args), _int(args, 'n', 5, 1, 50),
+                                 args.get('order') or 'bottom', start, end,
+                                 _int(args, 'days', 0, 0, 250))
+        except ValueError as e:
+            raise ToolError(str(e))
+        if out is None:
+            raise ToolError('该区间没有可用数据')
+        return out
+    if name == 'get_stats':
+        start, end = _range(args)
+        try:
+            out = tools.stats(_metric(args), start, end,
+                              _int(args, 'days', 0, 0, 250))
+        except ValueError as e:
+            raise ToolError(str(e))
+        if out is None:
+            raise ToolError('该区间没有可用数据')
+        return out
+    if name == 'get_theme_series':
+        theme = str(args.get('theme') or '').strip()
+        if not theme:
+            raise ToolError('theme 不能为空')
+        start, end = _range(args)
+        try:
+            out = tools.theme_series(theme, start, end,
+                                     _int(args, 'days', 0, 0, 250))
+        except ValueError as e:
+            raise ToolError(str(e))
+        if out is None:
+            raise ToolError(f'「{theme}」在区间内没有数据')
+        return out
+    if name == 'get_screen':
+        return tools.screen(_day(args.get('date')),
+                            _int(args, 'boards_min', 1, 1, 20),
+                            _num(args, 'seal_amount_min', 0, 0, 1e12),
+                            str(args.get('theme') or '').strip())
+    if name == 'get_ranking_diff':
+        out = tools.ranking_diff(_int(args, 'days', 3, 2, 60))
+        if out is None:
+            raise ToolError('可用交易日不足')
+        return out
+    if name == 'get_run_length':
+        end = str(args.get('end') or '').strip()
+        end = _day(end) if end else ''
+        try:
+            out = tools.run_length(_metric(args), args.get('op') or '<',
+                                   _num(args, 'value', 0, -1e9, 1e9), end)
+        except ValueError as e:
+            raise ToolError(str(e))
+        if out is None:
+            raise ToolError('该区间没有可用数据')
+        return out
+    if name == 'get_persistence':
+        out = tools.persistence(_int(args, 'days', 20, 2, 120),
+                                _int(args, 'top', 5, 1, 20),
+                                _int(args, 'streak', 3, 2, 20))
+        if out is None:
+            raise ToolError('可用交易日不足')
+        return out
     raise ToolError(f'未知工具：{name}')
 
 

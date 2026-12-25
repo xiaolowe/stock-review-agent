@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
 """Trace 用例：验证 span 树、字段和落盘开关。"""
 import json
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from agent.agent import run
 from agent.api import app
 from agent.tracing import JsonlSpanExporter, init_tracing, reset_tracing
+
+ROOT = Path(__file__).resolve().parents[1]
+HAS_DATA = (ROOT / 'data' / 'limit_up_snapshots.csv').exists()
+pytestmark = pytest.mark.skipif(not HAS_DATA, reason='需要本地 data/ 快照')
 
 
 def _call(name, args):

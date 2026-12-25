@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from agent.agent import api_key, run  # noqa: E402
+from agent import tools  # noqa: E402
 
 GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
 OUT_BASE = os.path.join(ROOT, 'eval', 'agent_report')
@@ -32,6 +33,14 @@ DATE_WORDS = {
     'date-02': ('格式', 'YYYYMMDD', '8 位', '八位'),
     'date-03': ('20261218', '2026-12-18'),
     'date-04': ('没有', '不含当天', '近 10', '近10'),
+    'date-05': ('没有', '无数据', '可用范围', '非交易日'),
+    'date-06': ('20261225', '2026-12-25'),
+    'date-07': ('20261225', '2026-12-25'),
+    'date-08': ('8 档', '8档', '八个', '8 层'),
+}
+# 等价工具：summary 已包含情绪/排名/宽度/天梯，用于「工具覆盖」而不是「完全匹配」
+TOOL_EQUIV = {
+    'get_summary': {'get_sentiment', 'get_ranking', 'get_breadth', 'get_ladder'},
 }
 RAG_WORDS = ('没有接入', '未接入', '没有新闻', '没有消息', '没有公告',
              '无法解释', '无法回答', '只有复盘数据', '没有语料')
@@ -49,15 +58,34 @@ def present(v, answer):
     key = s.replace(' ', '')
     if key in plain:
         return True
+    # 题材名分隔符差异：电力 / 电网 vs 电力、电网
+    seps = str.maketrans({c: '' for c in '/／、·|'})
+    if key.translate(seps) and key.translate(seps) in plain.translate(seps):
+        return True
     m = re.fullmatch(r'(\d+)天(\d+)板', key)
     if m and f'{m.group(2)}板' in plain:
         return True
     if isinstance(v, str) and len(v) == 8 and v.isdigit():
-        return f'{v[:4]}-{v[4:6]}-{v[6:]}' in answer
+        dashed = f'{v[:4]}-{v[4:6]}-{v[6:]}'
+        cn = f'{int(v[4:6])}月{int(v[6:])}日'
+        short = f'{v[4:6]}-{v[6:]}'
+        if any(x in answer or x in plain for x in (dashed, cn, short)):
+            return True
     return False
 
 
 def main():
+    # 最新交易日相关的日期题用动态关键词，避免数据推进后金标失效
+    try:
+        latest = tools.latest_day()
+    except Exception:
+        latest = '20261225'
+    dashed = f'{latest[:4]}-{latest[4:6]}-{latest[6:]}'
+    DATE_WORDS['date-03'] = (latest, dashed)
+    DATE_WORDS['date-06'] = (latest, dashed)
+    DATE_WORDS['date-07'] = (latest, dashed)
+    DATE_WORDS['date-08'] = ('板档', '共 8 档', '8 档', '8档')
+
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--id', default='')
@@ -102,6 +130,9 @@ def main():
         expected_tools = [s['tool'] for s in q['steps']]
         actual_tools = [t['tool'] for t in out['trace']]
         actual_core = [t for t in actual_tools if t != 'list_days']
+        covered = set(actual_core)
+        for t in actual_core:
+            covered |= TOOL_EQUIV.get(t, set())
         values = [c['value'] for s in q['steps'] for c in s.get('checks', [])
                   if 'value' in c]
         missing = [v for v in values if not present(v, answer)]
@@ -120,7 +151,7 @@ def main():
             'question': q['question'], 'answer': answer,
             'expected_tools': expected_tools, 'actual_tools': actual_tools,
             'tool_exact': sorted(expected_tools) == sorted(actual_core),
-            'tool_cover': set(expected_tools) <= set(actual_core),
+            'tool_cover': set(expected_tools) <= covered,
             'values': len(values), 'missing_values': missing,
             'passed': ok and not error, 'error': error,
             'latency_s': elapsed,

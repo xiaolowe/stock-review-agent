@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from collections import defaultdict
+from statistics import mean, median
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _d in ('core', 'fetch', 'analysis'):
@@ -221,6 +222,287 @@ def members(theme, day='', window=10):
                                   key=lambda x: x['code'])}
 
     return _cached(('members', theme, day, window), build)
+
+
+METRICS = {
+    'sentiment': {'name': '情绪温度', 'unit': '分'},
+    'limit_up_count': {'name': '涨停家数', 'unit': '家'},
+}
+_METRIC_ALIAS = {
+    'sentiment': 'sentiment', '情绪': 'sentiment', '情绪温度': 'sentiment',
+    'temperature': 'sentiment',
+    'limit_up_count': 'limit_up_count', 'limitup': 'limit_up_count',
+    '涨停': 'limit_up_count', '涨停家数': 'limit_up_count',
+    '涨停数': 'limit_up_count',
+}
+
+
+def metric_name(value=''):
+    key = str(value or 'sentiment').strip().lower()
+    if key not in _METRIC_ALIAS:
+        raise ValueError('metric 只支持 sentiment / limit_up_count')
+    return _METRIC_ALIAS[key]
+
+
+def _metric_point(day, metric):
+    if metric == 'sentiment':
+        s = sentiment(day)
+        if not s:
+            return None
+        return {'date': day, 'value': s['score'], 'label': s['label'],
+                'percentile': s['percentile']}
+    if metric == 'limit_up_count':
+        return {'date': day, 'value': ranking(day)['total_limit_up']}
+    raise ValueError(f'不支持的指标：{metric}')
+
+
+def _window_days(start='', end='', days=0):
+    win = available_days()
+    if start:
+        win = [d for d in win if d >= start]
+    if end:
+        win = [d for d in win if d <= end]
+    if days:
+        win = win[-int(days):]
+    return win
+
+
+def series(metric='sentiment', start='', end='', days=0):
+    """区间序列：逐交易日的情绪温度 / 涨停家数，附均值、极值和区间变化。"""
+    m = metric_name(metric)
+    win = _window_days(start, end, days)
+    pts = [p for p in (_metric_point(d, m) for d in win) if p]
+    if not pts:
+        return None
+    vals = [p['value'] for p in pts]
+    return {'metric': m, 'name': METRICS[m]['name'], 'unit': METRICS[m]['unit'],
+            'start': pts[0]['date'], 'end': pts[-1]['date'], 'n': len(pts),
+            'points': pts,
+            'stats': {'mean': round(mean(vals), 1),
+                      'median': round(median(vals), 1),
+                      'min': min(vals), 'max': max(vals),
+                      'change': round(vals[-1] - vals[0], 1)}}
+
+
+def extremes(metric='sentiment', n=5, order='bottom',
+             start='', end='', days=0):
+    """区间极值：最热（top）或最冷（bottom）的 n 个交易日。"""
+    m = metric_name(metric)
+    key = str(order or 'bottom').strip().lower()
+    if key in ('top', 'max', 'high', '最热', '最高'):
+        key = 'top'
+        reverse = True
+    elif key in ('bottom', 'min', 'low', '最冷', '最低'):
+        key = 'bottom'
+        reverse = False
+    else:
+        raise ValueError('order 只支持 top / bottom')
+    win = _window_days(start, end, days)
+    pts = [p for p in (_metric_point(d, m) for d in win) if p]
+    if not pts:
+        return None
+    pts.sort(key=lambda p: ((-p['value'] if reverse else p['value']), p['date']))
+    picked = pts[:int(n)]
+    return {'metric': m, 'name': METRICS[m]['name'], 'unit': METRICS[m]['unit'],
+            'order': key, 'n': len(picked),
+            'start': win[0] if win else '', 'end': win[-1] if win else '',
+            'points': picked}
+
+
+def stats(metric='sentiment', start='', end='', days=0):
+    """区间统计：均值、中位数、最小/最大和首尾变化。"""
+    s = series(metric, start, end, days)
+    if not s:
+        return None
+    return {'metric': s['metric'], 'name': s['name'], 'unit': s['unit'],
+            'start': s['start'], 'end': s['end'], 'n': s['n'], **s['stats']}
+
+
+def theme_series(theme, start='', end='', days=0):
+    """某题材在区间内的每日涨停家数与最高板；含统计和最热几天。"""
+    query = str(theme or '').strip()
+    if not query:
+        raise ValueError('theme 不能为空')
+
+    def build():
+        win = _window_days(start, end, days)
+        if not win:
+            return None
+        win_set = set(win)
+        rows = [r for r in _rows() if r['日期'] in win_set]
+        matched = _match_theme(query,
+                               {(r.get('主题材') or '').strip() for r in rows})
+        if not matched:
+            return None
+        per = defaultdict(list)
+        for r in rows:
+            if (r.get('主题材') or '').strip() == matched:
+                per[r['日期']].append(r)
+        points = []
+        for d in win:
+            rs = per.get(d) or []
+            points.append({
+                'date': d, 'value': len(rs),
+                'max_board': max((_boards(x.get('涨停高度')) for x in rs),
+                                 default=0),
+            })
+        vals = [p['value'] for p in points]
+        top = sorted(points, key=lambda p: (-p['value'], -p['max_board'],
+                                            p['date']))[:5]
+        return {'theme': matched, 'query': query,
+                'start': points[0]['date'], 'end': points[-1]['date'],
+                'n': len(points), 'points': points,
+                'stats': {'mean': round(mean(vals), 1),
+                          'median': round(median(vals), 1),
+                          'min': min(vals), 'max': max(vals),
+                          'change': vals[-1] - vals[0]},
+                'top_days': top}
+
+    return _cached(('theme_series', query, start, end, days), build)
+
+
+def screen(day='', boards_min=1, seal_amount_min=0, theme=''):
+    """按板数与封单金额筛选当日涨停股（剔除 ST/退市）。"""
+    day = _day(day)
+    query = str(theme or '').strip()
+
+    def build():
+        rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+        matched = ''
+        if query:
+            matched = _match_theme(
+                query, {(r.get('主题材') or '').strip() for r in rows}) or ''
+            if not matched:
+                return {'date': day, 'filters': {
+                    'boards_min': boards_min,
+                    'seal_amount_min': seal_amount_min,
+                    'theme': query}, 'n': 0, 'stocks': []}
+        out = []
+        for r in rows:
+            th = (r.get('主题材') or '').strip()
+            if matched and th != matched:
+                continue
+            b = _boards(r.get('涨停高度'))
+            if b < boards_min:
+                continue
+            try:
+                amt = float(r.get('封单金额') or 0)
+            except (TypeError, ValueError):
+                amt = 0.0
+            if amt < seal_amount_min:
+                continue
+            out.append({'code': r['代码'], 'name': r['名称'], 'theme': th,
+                        'boards': b, 'streak': r.get('涨停高度') or '',
+                        'seal_amount': int(amt),
+                        'first_time': r.get('封板时间') or ''})
+        out.sort(key=lambda x: (-x['boards'], -x['seal_amount'], x['code']))
+        return {'date': day, 'filters': {
+            'boards_min': boards_min,
+            'seal_amount_min': seal_amount_min,
+            'theme': matched}, 'n': len(out), 'stocks': out}
+
+    return _cached(('screen', day, boards_min, seal_amount_min, query), build)
+
+
+def ranking_diff(days=3):
+    """最近 N 个交易日题材排名变化：升/降幅、新进、掉出。"""
+    def build():
+        n = int(days)
+        win = available_days()[-n:]
+        if len(win) < 2:
+            return None
+        ranks, counts = {}, {}
+        for d in win:
+            r = ranking(d)
+            ranks[d] = {t['theme']: i + 1 for i, t in enumerate(r['themes'])}
+            counts[d] = {t['theme']: t['count'] for t in r['themes']}
+        first, last = win[0], win[-1]
+        themes = set(ranks[first]) | set(ranks[last])
+        movers = []
+        for th in themes:
+            r0, r1 = ranks[first].get(th), ranks[last].get(th)
+            base0 = r0 if r0 else 999
+            base1 = r1 if r1 else 999
+            movers.append({
+                'theme': th, 'rank_start': r0, 'rank_end': r1,
+                'change': base0 - base1,
+                'counts': [counts[d].get(th, 0) for d in win],
+            })
+        movers.sort(key=lambda m: (-abs(m['change']), m['theme']))
+        return {'days': win, 'start': first, 'end': last,
+                'new_themes': sorted(set(ranks[last]) - set(ranks[first])),
+                'dropped': sorted(set(ranks[first]) - set(ranks[last])),
+                'movers': movers[:10]}
+
+    return _cached(('ranking_diff', int(days)), build)
+
+
+_RUN_OPS = ('<', '<=', '>', '>=', '==', '!=')
+
+
+def run_length(metric='sentiment', op='<', value=50, end=''):
+    """指标连续满足条件的天数（从区间最后一天往前数）。"""
+    m = metric_name(metric)
+    op = str(op or '<').strip()
+    if op not in _RUN_OPS:
+        raise ValueError('op 只支持 < <= > >= == !=')
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        raise ValueError('value 必须是数字')
+
+    def cond(x):
+        return {'<': x < value, '<=': x <= value, '>': x > value,
+                '>=': x >= value, '==': x == value, '!=': x != value}[op]
+
+    def build():
+        win = _window_days('', end, 250)
+        pts = [p for p in (_metric_point(d, m) for d in win) if p]
+        if not pts:
+            return None
+        streak = 0
+        for p in reversed(pts):
+            if cond(p['value']):
+                streak += 1
+            else:
+                break
+        last = pts[-1]
+        start = pts[-streak]['date'] if streak else last['date']
+        return {'metric': m, 'name': METRICS[m]['name'],
+                'unit': METRICS[m]['unit'], 'op': op, 'value': value,
+                'streak': streak, 'start': start, 'end': last['date'],
+                'last_value': last['value'], 'checked': len(pts)}
+
+    return _cached(('run_length', m, op, value, end), build)
+
+
+def persistence(days=20, top=5, streak=3):
+    """最近 N 个交易日里，连续至少 K 天进入前 top 名的题材。"""
+    def build():
+        n, top_n, min_streak = int(days), int(top), int(streak)
+        win = available_days()[-n:]
+        if len(win) < min_streak:
+            return None
+        tops = {d: [t['theme'] for t in ranking(d)['themes'][:top_n]]
+                for d in win}
+        runs = []
+        for th in {x for v in tops.values() for x in v}:
+            cur, start = 0, None
+            for d in win + [None]:
+                if d is not None and th in tops[d]:
+                    cur += 1
+                    start = start or d
+                    continue
+                if cur >= min_streak:
+                    runs.append({'theme': th, 'start': start,
+                                 'end': win[win.index(d) - 1] if d else win[-1],
+                                 'days': cur})
+                cur, start = 0, None
+        runs.sort(key=lambda r: (-r['days'], r['end'], r['theme']))
+        return {'days': win, 'top': top_n, 'min_streak': min_streak,
+                'streaks': runs}
+
+    return _cached(('persistence', int(days), int(top), int(streak)), build)
 
 
 def summary(day=''):

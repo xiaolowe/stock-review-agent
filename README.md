@@ -1,5 +1,7 @@
 # A股复盘 Agent（stock-review-agent）
 
+![CI](https://github.com/xiaolowe/stock-review-agent/actions/workflows/ci.yml/badge.svg)
+
 把每日 A 股题材复盘的数据能力整理成一组**只读工具**，作为后续对话式复盘 agent 的底座。仓库只提交代码，不包含任何行情数据。
 
 当前版本是确定性 CLI：所有数字来自本地快照和缓存，不联网取实时行情，也不做交易。
@@ -73,8 +75,31 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/ladder?date=&top_n=` | 连板天梯 |
 | `GET /tools/members?theme=&date=&window=` | 题材成员 |
 | `GET /tools/summary?date=` | 以上四块的最小上下文 |
+| `GET /tools/series?metric=&start=&end=&days=` | 区间序列（逐日情绪/涨停家数） |
+| `GET /tools/extremes?metric=&n=&order=&start=&end=&days=` | 区间最热/最冷 N 天 |
+| `GET /tools/stats?metric=&start=&end=&days=` | 区间均值/中位数/极值/变化 |
+| `GET /tools/theme_series?theme=&start=&end=&days=` | 题材每日涨停家数与最高板 |
+| `GET /tools/screen?date=&boards_min=&seal_amount_min=&theme=` | 按板数/封单筛选个股 |
+| `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
+| `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
+| `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
+| `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
+| `POST /chat` | 单轮对话：`{"message": "..."}` |
 
 `date` 缺省为最新交易日；格式错返回 422，日期无数据返回 404，数据文件缺失返回 503。所有端点只读。
+
+## 聊天页
+
+```bash
+.venv/bin/uvicorn agent.api:app --port 8010
+# 浏览器打开 http://127.0.0.1:8010/
+```
+
+首屏会按最新交易日生成 6 个建议问题；回答下方展示工具调用（耗时/成功）、trace_id
+和 token 用量。页面是纯静态 HTML/CSS/JS（`agent/static/`），没有前端构建步骤。
+
+`POST /chat` 需要 DeepSeek key（同上）；未配置时页面会直接显示配置提示，
+不会伪造回答。当前是单轮、非流式对话；多轮和流式留给后续阶段。
 
 ## 单 Agent（DeepSeek）
 
@@ -123,12 +148,18 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
+.venv/bin/python eval/coverage.py     # 真实问法覆盖（60 题，无需 LLM key）
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-50 题金标里 44 题当前可评（确定性工具），6 题（拒答/RAG）由单 Agent 评测。
+101 题金标里 91 题当前可评（确定性工具），10 题（拒答/RAG）由单 Agent 评测。
+另有 60 题真实问法覆盖评测（C/N/R/X/M 五类）。2026-12-25 单 Agent 实测
+**100/100**、工具完全匹配 90.4%、数字覆盖 100%、P95 6.15s（见 `docs/metrics.md`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
+
+GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
+额外跑 `eval/run.py` 和 `eval/coverage.py` 作为回归门禁。
 
 ## 目录
 
@@ -157,6 +188,7 @@ agent/
   tracing.py            OpenTelemetry span（JSONL / OTLP）
   cli.py                命令行入口
   prompts.py            agent 系统提示
+  static/               聊天页（index.html / app.js / style.css）
 eval/                   50 题金标与评测脚本
 tests/                  工具契约测试
 theme_dict.json         自动学到的题材
@@ -212,6 +244,6 @@ python3 scripts/sync_shared.py           # 一致后手动拉平
 
 ## 后续
 
-- 接入 LLM 工具调用：`tools.py` 的函数作为 tool schema，`prompts.py` 作为系统提示。
-- 增加自然语言问答和每日复盘摘要。
-- 在固定数据口径上做回测与评估，避免让模型自己算数。
+- P2：覆盖评测扩到 100+ 题（含多轮、模糊表述）；图表由前端渲染（工具只返回数据点）；加 CI 门禁。
+- P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
+- P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

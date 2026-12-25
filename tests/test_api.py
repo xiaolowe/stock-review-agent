@@ -35,7 +35,7 @@ def test_sentiment_shape_and_value():
     assert r.status_code == 200
     d = r.json()
     assert d['date'] == '20261218'
-    assert d['score'] == 49.3
+    assert d['score'] == 48.8
     assert d['label'] == '温和'
 
 
@@ -63,8 +63,8 @@ def test_breadth_distinguishes_members_and_covered():
     r = client.get('/tools/breadth', params={'date': '20260908'})
     assert r.status_code == 200
     d = r.json()
-    assert d['members'] == 458
-    assert d['covered'] == 457
+    assert d['members'] == 457
+    assert d['covered'] == 456
 
 
 def test_unknown_theme_404():
@@ -86,5 +86,104 @@ def test_openapi_exposes_tool_paths():
     spec = client.get('/openapi.json').json()
     paths = set(spec['paths'])
     for p in ('/tools/sentiment', '/tools/ranking', '/tools/breadth',
-              '/tools/ladder', '/tools/members', '/tools/summary'):
+              '/tools/ladder', '/tools/members', '/tools/summary',
+              '/tools/series', '/tools/extremes', '/tools/stats',
+              '/tools/theme_series', '/tools/screen', '/tools/ranking_diff',
+              '/tools/run_length', '/tools/persistence'):
         assert p in paths
+
+
+def test_series_contract():
+    r = client.get('/tools/series', params={'metric': 'sentiment', 'days': 5})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['metric'] == 'sentiment'
+    assert d['n'] == 5 and len(d['points']) == 5
+    assert d['points'][-1]['date'] == '20261225'
+    assert set(d['stats']) == {'mean', 'median', 'min', 'max', 'change'}
+
+
+def test_extremes_contract():
+    r = client.get('/tools/extremes',
+                   params={'metric': 'limit_up_count', 'n': 3, 'order': 'top'})
+    assert r.status_code == 200
+    d = r.json()
+    vals = [p['value'] for p in d['points']]
+    assert d['n'] == 3
+    assert vals == sorted(vals, reverse=True)
+
+
+def test_stats_range_contract():
+    r = client.get('/tools/stats',
+                   params={'metric': 'sentiment',
+                           'start': '20261218', 'end': '20261225'})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['start'] == '20261218' and d['end'] == '20261225'
+    assert d['n'] >= 4
+    assert d['min'] <= d['mean'] <= d['max']
+
+
+def test_series_unknown_metric_422():
+    r = client.get('/tools/series', params={'metric': 'foo'})
+    assert r.status_code == 422
+
+
+def test_series_empty_range_404():
+    r = client.get('/tools/stats',
+                   params={'start': '20990101', 'end': '20990131'})
+    assert r.status_code == 404
+
+
+def test_theme_series_contract():
+    r = client.get('/tools/theme_series',
+                   params={'theme': '机器人', 'days': 20})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['theme'] == '机器人'
+    assert d['n'] == 20 and len(d['points']) == 20
+    assert d['top_days']
+
+
+def test_screen_contract():
+    r = client.get('/tools/screen',
+                   params={'date': '20261225', 'boards_min': 2,
+                           'seal_amount_min': 100000000})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['n'] >= 1
+    assert all(s['boards'] >= 2 for s in d['stocks'])
+    assert all(s['seal_amount'] >= 100000000 for s in d['stocks'])
+
+
+def test_ranking_diff_contract():
+    r = client.get('/tools/ranking_diff', params={'days': 3})
+    assert r.status_code == 200
+    d = r.json()
+    assert len(d['days']) == 3
+    assert d['movers']
+    changes = [abs(m['change']) for m in d['movers']]
+    assert changes == sorted(changes, reverse=True)
+
+
+def test_run_length_contract():
+    r = client.get('/tools/run_length',
+                   params={'metric': 'limit_up_count', 'op': '<', 'value': 50})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['streak'] >= 1
+    assert d['last_value'] < 50
+
+
+def test_run_length_bad_op_422():
+    r = client.get('/tools/run_length', params={'op': 'gt', 'value': 50})
+    assert r.status_code == 422
+
+
+def test_persistence_contract():
+    r = client.get('/tools/persistence',
+                   params={'days': 20, 'top': 5, 'streak': 2})
+    assert r.status_code == 200
+    d = r.json()
+    assert d['top'] == 5 and d['min_streak'] == 2
+    assert all(s['days'] >= 2 for s in d['streaks'])

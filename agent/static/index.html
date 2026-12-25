@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A股复盘助手</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">复</div>
+        <div>
+          <h1>A股复盘助手</h1>
+          <p class="sub">只读数据 · 不预测 · 不荐股</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="day-badge" id="latestDay">数据加载中…</span>
+        <button class="ghost" id="clearBtn" type="button">清空对话</button>
+      </div>
+    </header>
+
+    <main class="chat" id="chat">
+      <section class="welcome" id="welcome">
+        <h2>问点什么？</h2>
+        <p>所有数字来自本地涨停快照与情绪数据，模型只负责选工具和解释。</p>
+        <div class="chips" id="suggestChips"></div>
+      </section>
+    </main>
+
+    <div class="composer-wrap">
+      <div class="followups" id="followups"></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" maxlength="500"
+          placeholder="例如：12-25 的情绪怎么样？（Enter 发送，Shift+Enter 换行）"></textarea>
+        <button class="send" id="sendBtn" type="submit">发送</button>
+      </form>
+      <p class="footnote">数据来自本地收盘快照；输出不构成投资建议。</p>
+    </div>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

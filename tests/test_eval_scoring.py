@@ -1,0 +1,22 @@
+# -*- coding: utf-8 -*-
+"""评测脚本的评分规则测试（不调用模型、不读数据）。"""
+from eval.run_agent import TOOL_EQUIV, present
+
+
+def test_present_accepts_date_variants():
+    assert present('20261102', '11 月 2 日情绪回暖')
+    assert present('20261102', '2026-11-02 的数据')
+    assert present('20261225', '20261225 当天')
+    assert present('20261225', '12-25 当天')
+    assert present('电力 / 电网', '净差最大的是电力、电网')
+
+
+def test_present_numeric_and_streak():
+    assert present(9.0, '情绪温度 9.0')
+    assert present('5天3板', '3板')
+    assert not present(12.8, '情绪温度 9.0')
+
+
+def test_summary_is_equivalent_to_components():
+    covered = TOOL_EQUIV['get_summary']
+    assert {'get_sentiment', 'get_ranking', 'get_breadth', 'get_ladder'} <= covered

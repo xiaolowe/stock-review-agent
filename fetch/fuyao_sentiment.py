@@ -51,13 +51,25 @@ def _date_ms(d):
 
 
 def fetch_down(date, api_key):
-    url = f'{DOWN}?date_ms={_date_ms(date)}&size=1'
-    req = urllib.request.Request(url, headers={'X-api-key': api_key,
-                                               'User-Agent': 'research'})
-    d = json.loads(urllib.request.urlopen(req, timeout=20, context=CTX).read().decode())
-    if d.get('code') != 0:
-        return None
-    return (d.get('data') or {}).get('pagination', {}).get('total')
+    """跌停家数：只数非 ST（与涨停家数剔 ST 口径一致）。"""
+    total = 0
+    page = 1
+    while True:
+        url = f'{DOWN}?date_ms={_date_ms(date)}&size=200&page={page}'
+        req = urllib.request.Request(url, headers={'X-api-key': api_key,
+                                                   'User-Agent': 'research'})
+        d = json.loads(urllib.request.urlopen(req, timeout=20, context=CTX).read().decode())
+        if d.get('code') != 0:
+            return None
+        data = d.get('data') or {}
+        for it in data.get('item') or []:
+            if 'ST' not in (it.get('name') or '').upper():
+                total += 1
+        pages = int((data.get('pagination') or {}).get('pages') or 1)
+        if page >= pages:
+            break
+        page += 1
+    return total
 
 
 def fetch(date, api_key):

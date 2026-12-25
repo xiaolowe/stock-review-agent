@@ -79,6 +79,162 @@ class MembersOut(BaseModel):
     members: list[MemberStock] = Field(description='按代码升序、已去重')
 
 
+class SeriesPoint(BaseModel):
+    date: str
+    value: float = Field(description='情绪温度分数或涨停家数')
+    label: str | None = Field(default=None, description='情绪档位；涨停家数时为 null')
+    percentile: float | None = Field(default=None, description='近一年分位；涨停家数时为 null')
+
+
+class SeriesStats(BaseModel):
+    mean: float
+    median: float
+    min: float
+    max: float
+    change: float = Field(description='最后一个点减第一个点')
+
+
+class SeriesOut(BaseModel):
+    metric: str
+    name: str = Field(description='指标中文名')
+    unit: str
+    start: str
+    end: str
+    n: int = Field(description='有效点数（无数据的交易日会被跳过）')
+    points: list[SeriesPoint]
+    stats: SeriesStats
+
+
+class ExtremesOut(BaseModel):
+    metric: str
+    name: str
+    unit: str
+    order: str = Field(description='top=最热/最多；bottom=最冷/最少')
+    n: int
+    start: str = Field(description='查询区间的第一个交易日')
+    end: str = Field(description='查询区间的最后一个交易日')
+    points: list[SeriesPoint]
+
+
+class StatsOut(BaseModel):
+    metric: str
+    name: str
+    unit: str
+    start: str
+    end: str
+    n: int
+    mean: float
+    median: float
+    min: float
+    max: float
+    change: float
+
+
+class ThemePoint(BaseModel):
+    date: str
+    value: int = Field(description='当日该题材涨停家数')
+    max_board: int = Field(description='当日该题材最高板数')
+
+
+class ThemeSeriesOut(BaseModel):
+    theme: str
+    query: str
+    start: str
+    end: str
+    n: int
+    points: list[ThemePoint]
+    stats: SeriesStats
+    top_days: list[ThemePoint] = Field(description='涨停家数最高的几天')
+
+
+class ScreenStock(BaseModel):
+    code: str
+    name: str
+    theme: str
+    boards: int
+    streak: str = Field(description='原始涨停高度，如 4天3板')
+    seal_amount: int = Field(description='封单金额（元）')
+    first_time: str
+
+
+class ScreenOut(BaseModel):
+    date: str
+    filters: dict
+    n: int
+    stocks: list[ScreenStock]
+
+
+class RankingMover(BaseModel):
+    theme: str
+    rank_start: int | None = Field(description='区间首日排名；首日未上榜为 null')
+    rank_end: int | None = Field(description='区间末日排名；末日未上榜为 null')
+    change: int = Field(description='排名变化，正数=上升')
+    counts: list[int] = Field(description='区间内每日涨停家数')
+
+
+class RankingDiffOut(BaseModel):
+    days: list[str]
+    start: str
+    end: str
+    new_themes: list[str]
+    dropped: list[str]
+    movers: list[RankingMover]
+
+
+class RunLengthOut(BaseModel):
+    metric: str
+    name: str
+    unit: str
+    op: str
+    value: float
+    streak: int = Field(description='从最新日期往前连续满足条件的天数')
+    start: str
+    end: str
+    last_value: float
+    checked: int
+
+
+class StreakRun(BaseModel):
+    theme: str
+    start: str
+    end: str
+    days: int
+
+
+class PersistenceOut(BaseModel):
+    days: list[str]
+    top: int
+    min_streak: int
+    streaks: list[StreakRun]
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=500, description='用户问题')
+    max_steps: int = Field(default=4, ge=1, le=8)
+
+
+class ChatStep(BaseModel):
+    step: int
+    tool: str
+    ok: bool
+    latency_ms: float
+    error: str | None = None
+
+
+class ChatOut(BaseModel):
+    answer: str
+    steps: list[ChatStep]
+    usage: dict
+    model: str
+    trace_id: str | None = None
+    fallback: bool = False
+
+
+class SuggestionsOut(BaseModel):
+    latest_day: str
+    questions: list[str]
+
+
 class SummaryOut(BaseModel):
     date: str
     sentiment: SentimentOut | None

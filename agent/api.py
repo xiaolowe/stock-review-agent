@@ -12,24 +12,39 @@ OpenAPI：
 """
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from opentelemetry.trace import Status, StatusCode
 
 from . import tools
+from .agent import api_key as agent_api_key
+from .agent import run as agent_run
 from .tracing import span, trace_id
 from .schemas import (
     BreadthOut,
+    ChatIn,
+    ChatOut,
     DaysOut,
+    ExtremesOut,
     HealthOut,
     LadderOut,
     MembersOut,
+    PersistenceOut,
+    RankingDiffOut,
     RankingOut,
+    RunLengthOut,
+    ScreenOut,
     SentimentOut,
+    SeriesOut,
+    StatsOut,
+    SuggestionsOut,
     SummaryOut,
+    ThemeSeriesOut,
 )
 
 
@@ -60,6 +75,15 @@ app = FastAPI(
 DateQuery = Annotated[
     str,
     Query(pattern=r'^$|^\d{8}$', description='交易日 YYYYMMDD；缺省为最新交易日'),
+]
+
+RangeQuery = Annotated[
+    str,
+    Query(pattern=r'^$|^\d{8}$', description='区间端点 YYYYMMDD，可省略'),
+]
+MetricQuery = Annotated[
+    str,
+    Query(description='sentiment=情绪温度；limit_up_count=涨停家数'),
 ]
 
 
@@ -98,9 +122,15 @@ def _resolve_day(date: str) -> str:
     return date
 
 
+STATIC_DIR = Path(__file__).resolve().parent / 'static'
+
+
 @app.get('/', include_in_schema=False)
 def root():
-    return RedirectResponse('/docs')
+    return FileResponse(STATIC_DIR / 'index.html')
+
+
+app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
 
 
 @app.get('/health', response_model=HealthOut, tags=['meta'])
@@ -179,3 +209,180 @@ def get_members(
 def get_summary(date: DateQuery = ''):
     """一次返回情绪、排名、天梯和 10 日涨跌，作为单次复盘的最小上下文。"""
     return tools.summary(_resolve_day(date))
+
+
+def _range_call(fn, metric, start, end, days, *extra):
+    try:
+        out = fn(metric, *extra, start, end, days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if out is None:
+        raise HTTPException(status_code=404, detail='该区间没有可用数据')
+    return out
+
+
+@app.get('/tools/series', response_model=SeriesOut,
+         operation_id='get_series', tags=['tools'])
+def get_series(
+    metric: MetricQuery = 'sentiment',
+    start: RangeQuery = '',
+    end: RangeQuery = '',
+    days: Annotated[int, Query(ge=0, le=250,
+                               description='取区间内最后 N 个交易日')] = 0,
+):
+    """区间序列：逐交易日的情绪温度或涨停家数，附均值/极值/首尾变化。"""
+    return _range_call(tools.series, metric, start, end, days)
+
+
+@app.get('/tools/extremes', response_model=ExtremesOut,
+         operation_id='get_extremes', tags=['tools'])
+def get_extremes(
+    metric: MetricQuery = 'sentiment',
+    n: Annotated[int, Query(ge=1, le=50, description='返回几条')] = 5,
+    order: Annotated[str, Query(pattern='^(top|bottom)$',
+                                description='top=最热/最多；bottom=最冷/最少')] = 'bottom',
+    start: RangeQuery = '',
+    end: RangeQuery = '',
+    days: Annotated[int, Query(ge=0, le=250,
+                               description='取区间内最后 N 个交易日')] = 0,
+):
+    """区间极值：最热或最冷的 N 个交易日。"""
+    return _range_call(tools.extremes, metric, start, end, days, n, order)
+
+
+@app.get('/tools/stats', response_model=StatsOut,
+         operation_id='get_stats', tags=['tools'])
+def get_stats(
+    metric: MetricQuery = 'sentiment',
+    start: RangeQuery = '',
+    end: RangeQuery = '',
+    days: Annotated[int, Query(ge=0, le=250,
+                               description='取区间内最后 N 个交易日')] = 0,
+):
+    """区间统计：均值、中位数、最小/最大和首尾变化。"""
+    return _range_call(tools.stats, metric, start, end, days)
+
+
+@app.get('/tools/theme_series', response_model=ThemeSeriesOut,
+         operation_id='get_theme_series', tags=['tools'])
+def get_theme_series(
+    theme: Annotated[str, Query(min_length=1, description='题材名，如 机器人')],
+    start: RangeQuery = '',
+    end: RangeQuery = '',
+    days: Annotated[int, Query(ge=0, le=250,
+                               description='取区间内最后 N 个交易日')] = 0,
+):
+    """某题材区间内的每日涨停家数和最高板。"""
+    try:
+        out = tools.theme_series(theme, start, end, days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f'「{theme}」在区间内没有数据')
+    return out
+
+
+@app.get('/tools/screen', response_model=ScreenOut,
+         operation_id='get_screen', tags=['tools'])
+def get_screen(
+    date: DateQuery = '',
+    boards_min: Annotated[int, Query(ge=1, le=20,
+                                     description='最低板数')] = 1,
+    seal_amount_min: Annotated[float, Query(ge=0,
+                                            description='最低封单金额（元）')] = 0,
+    theme: Annotated[str, Query(description='可选，限定题材')] = '',
+):
+    """按板数和封单金额筛选当日涨停股。"""
+    return tools.screen(_resolve_day(date), boards_min, seal_amount_min, theme)
+
+
+@app.get('/tools/ranking_diff', response_model=RankingDiffOut,
+         operation_id='get_ranking_diff', tags=['tools'])
+def get_ranking_diff(
+    days: Annotated[int, Query(ge=2, le=60,
+                               description='比较最近 N 个交易日')] = 3,
+):
+    """最近 N 个交易日题材排名变化。"""
+    out = tools.ranking_diff(days)
+    if out is None:
+        raise HTTPException(status_code=404, detail='可用交易日不足')
+    return out
+
+
+@app.get('/tools/run_length', response_model=RunLengthOut,
+         operation_id='get_run_length', tags=['tools'])
+def get_run_length(
+    metric: MetricQuery = 'sentiment',
+    op: Annotated[str, Query(pattern='^(<|<=|>|>=|==|!=)$')] = '<',
+    value: Annotated[float, Query(description='比较阈值')] = 50,
+    end: DateQuery = '',
+):
+    """指标从最新交易日往前连续满足条件的天数。"""
+    try:
+        out = tools.run_length(metric, op, value,
+                               _resolve_day(end) if end else '')
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if out is None:
+        raise HTTPException(status_code=404, detail='该区间没有可用数据')
+    return out
+
+
+@app.get('/tools/persistence', response_model=PersistenceOut,
+         operation_id='get_persistence', tags=['tools'])
+def get_persistence(
+    days: Annotated[int, Query(ge=2, le=120, description='回看交易日数')] = 20,
+    top: Annotated[int, Query(ge=1, le=20, description='前几名')] = 5,
+    streak: Annotated[int, Query(ge=2, le=20, description='最少连续天数')] = 3,
+):
+    """连续至少 K 天进入前 top 名的题材。"""
+    out = tools.persistence(days, top, streak)
+    if out is None:
+        raise HTTPException(status_code=404, detail='可用交易日不足')
+    return out
+
+
+@app.get('/chat/suggestions', response_model=SuggestionsOut, tags=['agent'])
+def chat_suggestions():
+    """按最新交易日数据生成首屏可问的问题。"""
+    day = tools.latest_day()
+    human = f'{day[:4]}-{day[4:6]}-{day[6:]}'
+    s = tools.sentiment(day)
+    r = tools.ranking(day)
+    l = tools.ladder(day)
+    questions = []
+    if s:
+        questions.append(f'{human} 的情绪温度是多少，处于什么档位？')
+    if r.get('themes'):
+        questions.append(f'{human} 涨停最多的题材是哪个？')
+    if l.get('levels'):
+        questions.append(f'{human} 连板天梯最高几板，是谁？')
+    questions += [
+        '最近 5 个交易日的情绪趋势如何？',
+        '这两个月最冷的 5 天是哪几天？',
+        f'近 20 日「机器人」涨停家数走势如何？',
+    ]
+    return {'latest_day': day, 'questions': questions[:6]}
+
+
+@app.post('/chat', response_model=ChatOut, tags=['agent'])
+def chat(body: ChatIn):
+    """单轮对话：模型只调用只读工具，数字全部来自工具结果。"""
+    try:
+        agent_api_key()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    try:
+        out = agent_run(body.message.strip(), max_steps=body.max_steps)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f'Agent 调用失败：{exc}')
+    steps = [{k: t.get(k) for k in
+              ('step', 'tool', 'ok', 'latency_ms', 'error')}
+             for t in out.get('trace') or []]
+    return {'answer': out.get('answer') or '', 'steps': steps,
+            'usage': out.get('usage') or {}, 'model': out.get('model') or '',
+            'trace_id': out.get('trace_id'),
+            'fallback': bool(out.get('fallback'))}

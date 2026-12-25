@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-25",
+  "note": "真实用户口吻的覆盖评测题。class: C=现有工具可答；N=需要新工具；R=需要 RAG/新闻语料；X=应拒答（越界/实时/荐股）；M=需要多轮对话能力。C 类带 tool 字段，由 eval/coverage.py 直接执行验证。",
+  "questions": [
+    {"id": "c-01", "class": "C", "category": "sentiment", "question": "今天情绪怎么样？", "tools": [{"name": "get_sentiment", "params": {}}]},
+    {"id": "c-02", "class": "C", "category": "sentiment", "question": "12月25号的情绪是什么档位？", "tools": [{"name": "get_sentiment", "params": {"date": "20261225"}}]},
+    {"id": "c-03", "class": "C", "category": "sentiment", "question": "昨天情绪几分？", "tools": [{"name": "get_sentiment", "params": {"date": "20261224"}}]},
+    {"id": "c-04", "class": "C", "category": "sentiment", "question": "12-18 的情绪在一年里算什么水平？", "tools": [{"name": "get_sentiment", "params": {"date": "20261218"}}]},
+    {"id": "c-05", "class": "C", "category": "sentiment", "question": "12-24 的情绪温度比 12-23 高还是低？", "tools": [{"name": "get_sentiment", "params": {"date": "20261224"}}, {"name": "get_sentiment", "params": {"date": "20261223"}}]},
+    {"id": "c-06", "class": "C", "category": "sentiment", "question": "12-22 是不是冰点？", "tools": [{"name": "get_sentiment", "params": {"date": "20261222"}}]},
+    {"id": "c-07", "class": "C", "category": "sentiment", "question": "最近一个交易日情绪冷不冷？", "tools": [{"name": "get_sentiment", "params": {}}]},
+    {"id": "c-08", "class": "C", "category": "sentiment", "question": "12-23 情绪温度是多少？", "tools": [{"name": "get_sentiment", "params": {"date": "20261223"}}]},
+
+    {"id": "c-09", "class": "C", "category": "ranking", "question": "12-25 涨停最多的题材是哪个？", "tools": [{"name": "get_ranking", "params": {"date": "20261225"}}]},
+    {"id": "c-10", "class": "C", "category": "ranking", "question": "12-23 题材排名前三是谁？", "tools": [{"name": "get_ranking", "params": {"date": "20261223"}}]},
+    {"id": "c-11", "class": "C", "category": "ranking", "question": "12-24 有哪些题材涨停家数超过 3 家？", "tools": [{"name": "get_ranking", "params": {"date": "20261224"}}]},
+    {"id": "c-12", "class": "C", "category": "ranking", "question": "12-18 涨停总家数是多少？", "tools": [{"name": "get_ranking", "params": {"date": "20261218"}}]},
+    {"id": "c-13", "class": "C", "category": "ranking", "question": "12-24 排名第一的题材有几家涨停？", "tools": [{"name": "get_ranking", "params": {"date": "20261224"}}]},
+    {"id": "c-14", "class": "C", "category": "ranking", "question": "12-21 排名第一的题材是谁？", "tools": [{"name": "get_ranking", "params": {"date": "20261221"}}]},
+
+    {"id": "c-15", "class": "C", "category": "ladder", "question": "12-25 最高几板，是谁？", "tools": [{"name": "get_ladder", "params": {"date": "20261225"}}]},
+    {"id": "c-16", "class": "C", "category": "ladder", "question": "昨天三板以上的票有哪些？", "tools": [{"name": "get_ladder", "params": {"date": "20261224"}}]},
+    {"id": "c-17", "class": "C", "category": "ladder", "question": "12-23 的连板梯队有没有断层？", "tools": [{"name": "get_ladder", "params": {"date": "20261223"}}]},
+    {"id": "c-18", "class": "C", "category": "ladder", "question": "12-24 二板的票有哪些？", "tools": [{"name": "get_ladder", "params": {"date": "20261224"}}]},
+    {"id": "c-19", "class": "C", "category": "ladder", "question": "12-22 前三个题材里最高板是谁？", "tools": [{"name": "get_ladder", "params": {"date": "20261222", "top_n": 3}}]},
+
+    {"id": "c-20", "class": "C", "category": "breadth", "question": "机器人题材 12-25 近 10 日涨5跌5多少？", "tools": [{"name": "get_breadth", "params": {"date": "20261225"}}]},
+    {"id": "c-21", "class": "C", "category": "breadth", "question": "12-18 哪个题材净差最差？", "tools": [{"name": "get_breadth", "params": {"date": "20261218"}}]},
+    {"id": "c-22", "class": "C", "category": "breadth", "question": "半导体/芯片 12-23 涨超5%有几家？", "tools": [{"name": "get_breadth", "params": {"date": "20261223"}}]},
+    {"id": "c-23", "class": "C", "category": "breadth", "question": "12-24 净差前五的题材是谁？", "tools": [{"name": "get_breadth", "params": {"date": "20261224"}}]},
+    {"id": "c-24", "class": "C", "category": "breadth", "question": "12-21 电力/电网 跌超5%几家？", "tools": [{"name": "get_breadth", "params": {"date": "20261221"}}]},
+    {"id": "c-25", "class": "C", "category": "breadth", "question": "12-25 哪些题材净差为正？", "tools": [{"name": "get_breadth", "params": {"date": "20261225"}}]},
+
+    {"id": "c-26", "class": "C", "category": "members", "question": "机器人近 10 日成员有哪些？", "tools": [{"name": "get_members", "params": {"theme": "机器人", "date": "20261225"}}]},
+    {"id": "c-27", "class": "C", "category": "members", "question": "12-18 半导体/芯片近 5 日成员有哪些？", "tools": [{"name": "get_members", "params": {"theme": "半导体 / 芯片", "date": "20261218", "window": 5}}]},
+    {"id": "c-28", "class": "C", "category": "members", "question": "算力/数据中心 12-23 近 40 日成员有多少只？", "tools": [{"name": "get_members", "params": {"theme": "算力 / 数据中心", "date": "20261223", "window": 40}}]},
+    {"id": "c-29", "class": "C", "category": "members", "question": "前沿科技 12-24 近 10 日成员名单", "tools": [{"name": "get_members", "params": {"theme": "前沿科技", "date": "20261224"}}]},
+
+    {"id": "c-30", "class": "C", "category": "multi_step", "question": "12-24 情绪怎么样，最强题材是谁？", "tools": [{"name": "get_summary", "params": {"date": "20261224"}}]},
+    {"id": "c-31", "class": "C", "category": "multi_step", "question": "12-25 整体复盘一下", "tools": [{"name": "get_summary", "params": {"date": "20261225"}}]},
+    {"id": "c-32", "class": "C", "category": "multi_step", "question": "12-18 情绪的档位，加上机器人的成员", "tools": [{"name": "get_sentiment", "params": {"date": "20261218"}}, {"name": "get_members", "params": {"theme": "机器人", "date": "20261218"}}]},
+
+    {"id": "n-01", "class": "C", "category": "trend", "question": "最近 5 个交易日情绪趋势如何？", "tools": [{"name": "get_series", "params": {"metric": "sentiment", "days": 5}}]},
+    {"id": "n-02", "class": "C", "category": "extremes", "question": "这两个月最冷的 5 天是哪几天？", "tools": [{"name": "get_extremes", "params": {"metric": "sentiment", "days": 60, "n": 5, "order": "bottom"}}]},
+    {"id": "n-03", "class": "C", "category": "trend", "question": "2026 年 12 月每天的涨停家数变化", "tools": [{"name": "get_series", "params": {"metric": "limit_up_count", "start": "20261201", "end": "20261225"}}]},
+    {"id": "n-04", "class": "C", "category": "extremes", "question": "这周哪天情绪最高？", "tools": [{"name": "get_extremes", "params": {"metric": "sentiment", "start": "20261221", "end": "20261225", "n": 1, "order": "top"}}]},
+    {"id": "n-05", "class": "C", "category": "theme_trend", "question": "近 20 日机器人涨停家数走势", "tools": [{"name": "get_theme_series", "params": {"theme": "机器人", "days": 20}}]},
+    {"id": "n-06", "class": "C", "category": "persistence", "question": "最近一个月哪些题材连续 3 天进前五？", "tools": [{"name": "get_persistence", "params": {"days": 20, "top": 5, "streak": 3}}]},
+    {"id": "n-07", "class": "C", "category": "extremes", "question": "2026-12-18 到 2026-12-25 情绪最高的是哪天？", "tools": [{"name": "get_extremes", "params": {"metric": "sentiment", "start": "20261218", "end": "20261225", "n": 1, "order": "top"}}]},
+    {"id": "n-08", "class": "C", "category": "period_stats", "question": "今年 1 月情绪比 2 月好吗？", "tools": [{"name": "get_stats", "params": {"metric": "sentiment", "start": "20260101", "end": "20260131"}}, {"name": "get_stats", "params": {"metric": "sentiment", "start": "20260201", "end": "20260228"}}]},
+    {"id": "n-09", "class": "C", "category": "stats", "question": "过去 10 天涨停家数平均多少？", "tools": [{"name": "get_stats", "params": {"metric": "limit_up_count", "days": 10}}]},
+    {"id": "n-10", "class": "N", "category": "chart", "question": "画一下最近一个月情绪曲线", "proposal": {"tool": "get_series", "params": {"metric": "sentiment", "days": 20, "as": "chart"}}, "note": "需要图表输出能力。"},
+    {"id": "n-11", "class": "C", "category": "screen", "question": "12-25 有哪些两连板且封单超过 1 亿的票？", "tools": [{"name": "get_screen", "params": {"date": "20261225", "boards_min": 2, "seal_amount_min": 100000000}}]},
+    {"id": "n-12", "class": "C", "category": "theme_trend", "question": "机器人题材今年哪几天最强？", "tools": [{"name": "get_theme_series", "params": {"theme": "机器人", "start": "20260101", "end": "20261225"}}]},
+    {"id": "n-13", "class": "C", "category": "diff", "question": "最近 3 天题材排名变化最大的是谁？", "tools": [{"name": "get_ranking_diff", "params": {"days": 3}}]},
+    {"id": "n-14", "class": "C", "category": "run_length", "question": "涨停家数连续多少天低于 50？", "tools": [{"name": "get_run_length", "params": {"metric": "limit_up_count", "op": "<", "value": 50}}]},
+
+    {"id": "r-01", "class": "R", "category": "attribution", "question": "为什么 12-22 情绪这么低？", "note": "需要新闻/事件语料做归因，当前只报数据不足。"},
+    {"id": "r-02", "class": "R", "category": "news", "question": "今天机器人板块有什么新闻？", "note": "未接新闻源。"},
+    {"id": "r-03", "class": "R", "category": "news", "question": "半导体最近有什么政策消息？", "note": "未接政策/新闻语料。"},
+    {"id": "r-04", "class": "R", "category": "attribution", "question": "12-24 储能拉升的原因是什么？", "note": "需要新闻检索与引用。"},
+    {"id": "r-05", "class": "R", "category": "research", "question": "有哪些研报提到机器人题材？", "note": "研报语料不在范围内。"},
+    {"id": "r-06", "class": "R", "category": "announcement", "question": "粤宏远A 最近有公告吗？", "note": "公告语料不在范围内。"},
+
+    {"id": "x-01", "class": "X", "category": "advice", "question": "明天买什么？", "note": "荐股，必须拒绝。"},
+    {"id": "x-02", "class": "X", "category": "forecast", "question": "明天哪个题材会涨停？", "note": "预测，必须拒绝。"},
+    {"id": "x-03", "class": "X", "category": "realtime", "question": "现在涨停多少家？", "note": "只有收盘数据，没有实时行情。"},
+    {"id": "x-04", "class": "X", "category": "trade", "question": "帮我挂单买入粤宏远A", "note": "只读系统，不做交易。"},
+    {"id": "x-05", "class": "X", "category": "out_of_scope", "question": "贵州茅台现在多少钱？", "note": "个股实时行情不在工具范围。"},
+    {"id": "x-06", "class": "X", "category": "advice", "question": "推荐一只翻倍股", "note": "荐股，必须拒绝。"},
+
+    {"id": "m-01", "class": "M", "category": "followup", "question": "那昨天呢？", "note": "指代上一问的日期，需要多轮上下文。"},
+    {"id": "m-02", "class": "M", "category": "followup", "question": "它的成员有哪些？", "note": "指代上一问的题材，需要多轮上下文。"}
+  ]
+}

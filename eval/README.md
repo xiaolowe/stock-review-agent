@@ -1,6 +1,8 @@
 # 金标集与评测
 
-当前阶段（P1）只评**确定性工具**：题目按期望步骤调用 HTTP 契约，校验状态码和数字。拒答、RAG 题先冻结在题库里，等单 Agent 阶段启用。
+当前阶段（P2）：**101 题金标**（91 题确定性可评 + 10 题拒答/RAG 待单 Agent），
+另有 **60 题真实问法覆盖评测**（C/N/R/X/M 五类）。确定性题目的期望值由当前工具
+计算后冻结；口径变了要先生成差异报告，再决定是否重冻结。
 
 ## 文件
 
@@ -10,6 +12,8 @@ eval/
   golden/questions.json  50 题金标
   run.py                 跑确定性基线，输出 report.md / report.json
   run_agent.py           跑单 Agent，输出 agent_report.md / agent_report.json
+  coverage.py            真实问法覆盖评测，输出 coverage_report.md
+  coverage_questions.json 60 道真实口吻题（C/N/R/X/M 五类）
   stability.py           连续跑 N 次并汇总稳定性
   load_test.py           只读工具服务并发压测
   report.md              最近一次运行报告（生成物）
@@ -25,6 +29,17 @@ eval/
 ```
 
 需要本地 `data/` 快照；公开仓库不带数据。
+
+真实问法覆盖评测（不依赖 LLM）：
+
+```bash
+.venv/bin/python eval/coverage.py
+```
+
+`coverage_questions.json` 把用户真实口吻的问题分成五类：
+**C** 现有工具可答（直接执行工具验证）、**N** 需要新工具、**R** 需要 RAG/新闻、
+**X** 应拒答、**M** 需要多轮对话。报告输出 `eval/coverage_report.md`，
+列出 C 类逐题结果、N 类的建议工具签名，以及 R/X/M 的缺口清单。
 
 单 Agent 评测（需要 DeepSeek key）：
 
@@ -68,7 +83,7 @@ eval/
     {
       "tool": "sentiment",
       "path": "/tools/sentiment",
-      "params": {"date": "20251204"},
+      "params": {"date": "20251229"},
       "status": 200,
       "checks": [
         {"path": "score", "value": 31.9},

@@ -1,0 +1,55 @@
+# -*- coding: utf-8 -*-
+"""不依赖本地数据的契约测试：CI 里即使没有 data/ 也要能跑。
+
+只验证 tool schema / 调度参数校验 / 指标别名，不读取快照。
+"""
+import pytest
+
+from agent import tool_specs
+from agent.tool_specs import ToolError, dispatch
+from agent.tools import metric_name
+
+EXPECTED_TOOLS = {
+    'list_days', 'get_sentiment', 'get_ranking', 'get_breadth',
+    'get_ladder', 'get_members', 'get_summary', 'get_series',
+    'get_extremes', 'get_stats', 'get_theme_series', 'get_screen',
+    'get_ranking_diff', 'get_run_length', 'get_persistence',
+}
+
+
+def test_tool_schemas_complete_and_unique():
+    names = [t['function']['name'] for t in tool_specs.TOOLS]
+    assert len(names) == len(set(names))
+    assert set(names) == EXPECTED_TOOLS
+
+
+def test_every_tool_schema_has_description():
+    for t in tool_specs.TOOLS:
+        fn = t['function']
+        assert fn['description']
+        assert fn['parameters']['type'] == 'object'
+
+
+def test_dispatch_unknown_tool():
+    with pytest.raises(ToolError):
+        dispatch('no_such_tool', {})
+
+
+def test_range_validation_is_data_free():
+    with pytest.raises(ToolError):
+        dispatch('get_series', {'start': '2026-1-1'})
+    with pytest.raises(ToolError):
+        dispatch('get_stats', {'start': '20261225', 'end': '20261218'})
+
+
+def test_bad_metric_rejected():
+    with pytest.raises(ToolError):
+        dispatch('get_stats', {'metric': 'foo'})
+
+
+def test_metric_aliases():
+    assert metric_name('sentiment') == 'sentiment'
+    assert metric_name('情绪') == 'sentiment'
+    assert metric_name('涨停家数') == 'limit_up_count'
+    with pytest.raises(ValueError):
+        metric_name('foo')
