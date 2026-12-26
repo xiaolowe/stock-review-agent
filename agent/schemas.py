@@ -364,7 +364,8 @@ class MeOut(BaseModel):
 
 class ChatTurn(BaseModel):
     role: str = Field(pattern='^(user|assistant)$', description='user 或 assistant')
-    content: str = Field(min_length=1, max_length=2000, description='这一轮的内容')
+    content: str = Field(min_length=1, max_length=8000,
+                         description='这一轮的内容（服务端会截断到 2000 字）')
 
 
 class ChatIn(BaseModel):
@@ -381,6 +382,21 @@ class ChatStep(BaseModel):
     ok: bool
     latency_ms: float
     error: str | None = None
+
+
+class TraceSpan(BaseModel):
+    name: str
+    span_id: str
+    parent_span_id: str = ''
+    duration_ms: float = 0
+    status: str = 'UNSET'
+    start_unix_nano: int = 0
+    attributes: dict = {}
+
+
+class TraceOut(BaseModel):
+    trace_id: str
+    spans: list[TraceSpan]
 
 
 class ChartData(BaseModel):

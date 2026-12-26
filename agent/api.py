@@ -29,6 +29,7 @@ from . import accounts, chart, suggestions, tools
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .agent import run_stream as agent_run_stream
+from . import tracing as tracing_store
 from .tracing import span, trace_id
 from .schemas import (
     AdminCodeListOut,
@@ -63,6 +64,7 @@ from .schemas import (
     StatsOut,
     StockProfileOut,
     SuggestionsOut,
+    TraceOut,
     SummaryOut,
     ThemeSeriesOut,
     UserOut,
@@ -159,6 +161,8 @@ REQUIRE_AUTH = os.environ.get('REQUIRE_AUTH', '0') == '1'
 # 未登录用户的兜底限额：公开部署时按 IP 限制每日未命中缓存的提问数，防止陌生 IP 刷模型额度。
 # 计数落在库里（ip_usage 表），重启和多 worker 都共享。
 IP_DAILY = int(os.environ.get('IP_DAILY', '30'))
+# 页面上是否显示 trace（自用时排查问题用；用户版设 SHOW_TRACE=0 关掉）
+SHOW_TRACE = os.environ.get('SHOW_TRACE', '1') == '1'
 
 
 def _ip_quota(request: Request):
@@ -615,6 +619,12 @@ def admin_usage(request: Request, day: str = ''):
             'cache_hits': sum(int(r['cached'] or 0) for r in rows)}
 
 
+def _history_of(body):
+    """追问历史：最多 8 轮，每轮截断到 2000 字，避免把长回答整段塞回模型。"""
+    return [{'role': turn.role, 'content': turn.content[:2000]}
+            for turn in body.history][-8:]
+
+
 def _sse(event):
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
@@ -629,10 +639,11 @@ def chat_stream(body: ChatIn, request: Request):
         day = tools.latest_day()
     except Exception:  # 无数据环境（CI）
         day = ''
-    history = [t.model_dump() for t in body.history]
+    history = _history_of(body)
 
     def gen():
-        cached = accounts.cache_get(body.message, day, history)
+        cache_history = accounts.cache_history(body.message, history)
+        cached = accounts.cache_get(body.message, day, cache_history)
         if cached:
             accounts.log_usage(user['id'] if user else None, body.message,
                                0, True, 0, status='cached')
@@ -696,14 +707,14 @@ def chat_stream(body: ChatIn, request: Request):
         elapsed = (time.perf_counter() - started) * 1000
         if not done.get('fallback'):
             accounts.cache_put(body.message, day, answer, steps, usage,
-                               history=history)
+                               history=cache_history)
         accounts.log_usage(user['id'] if user else None, body.message,
                            usage.get('total_tokens', 0), False, elapsed,
                            tools=','.join(s['tool'] for s in steps),
                            status='fallback' if done.get('fallback') else 'ok')
         yield _sse({'type': 'done', 'answer': answer, 'steps': steps,
                     'usage': usage, 'model': done.get('model') or '',
-                    'trace_id': done.get('trace_id'),
+                    'trace_id': done.get('trace_id') if SHOW_TRACE else None,
                     'fallback': bool(done.get('fallback')), 'cached': False,
                     'quota': accounts.quota(user) if user else None,
                     'chart': chart.build(done.get('trace'))})
@@ -711,6 +722,19 @@ def chat_stream(body: ChatIn, request: Request):
     return StreamingResponse(
         gen(), media_type='text/event-stream',
         headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+@app.get('/trace/{trace_id}', response_model=TraceOut, tags=['meta'])
+def get_trace(trace_id: str):
+    """按 trace_id 返回这次请求的全部 span（页面点 trace 时用）。"""
+    if not SHOW_TRACE:
+        raise HTTPException(status_code=404, detail='未开启 trace 查看')
+    spans = tracing_store.load_trace(trace_id)
+    if spans is None:
+        raise HTTPException(status_code=400, detail='trace_id 格式不对')
+    if not spans:
+        raise HTTPException(status_code=404, detail='没有找到这条 trace')
+    return {'trace_id': trace_id, 'spans': spans}
 
 
 @app.get('/chat/suggestions', response_model=SuggestionsOut, tags=['agent'])
@@ -729,9 +753,10 @@ def chat(body: ChatIn, request: Request):
         day = tools.latest_day()
     except Exception:  # 无数据环境（CI）仍允许跑契约测试
         day = ''
-    history = [t.model_dump() for t in body.history]
+    history = _history_of(body)
 
-    cached = accounts.cache_get(body.message, day, history)
+    cache_history = accounts.cache_history(body.message, history)
+    cached = accounts.cache_get(body.message, day, cache_history)
     if cached:
         accounts.log_usage(user['id'] if user else None, body.message,
                            0, True, 0, status='cached')
@@ -775,14 +800,14 @@ def chat(body: ChatIn, request: Request):
     usage = out.get('usage') or {}
     if not out.get('fallback'):
         accounts.cache_put(body.message, day, answer, steps, usage,
-                           history=history)
+                           history=cache_history)
     accounts.log_usage(user['id'] if user else None, body.message,
                        usage.get('total_tokens', 0), False, elapsed,
                        tools=','.join(s['tool'] for s in steps),
                        status='fallback' if out.get('fallback') else 'ok')
     return {'answer': answer, 'steps': steps, 'usage': usage,
             'model': out.get('model') or '',
-            'trace_id': out.get('trace_id'),
+            'trace_id': out.get('trace_id') if SHOW_TRACE else None,
             'fallback': bool(out.get('fallback')), 'cached': False,
             'quota': accounts.quota(user) if user else None,
             'chart': chart.build(out.get('trace'))}

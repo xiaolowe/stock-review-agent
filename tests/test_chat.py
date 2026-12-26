@@ -141,3 +141,57 @@ def test_chat_returns_chart_for_series(monkeypatch):
     chart = r.json()['chart']
     assert chart['type'] == 'line'
     assert chart['labels'] == ['12-24', '12-25']
+
+
+def test_chat_accepts_long_history(monkeypatch):
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
+    monkeypatch.setattr(api_module, 'agent_run', lambda *a, **k: {
+        'answer': 'ok', 'steps': 1, 'trace': [], 'usage': {},
+        'model': 'fake', 'trace_id': 't'})
+
+    long_answer = '情绪温度走势：' + '很长的回答' * 500  # 约 2500 字
+    r = client.post('/chat', json={
+        'message': '那它呢',
+        'history': [{'role': 'user', 'content': '前面问题'},
+                    {'role': 'assistant', 'content': long_answer}]})
+    assert r.status_code == 200
+
+
+def test_chat_rejects_oversized_turn():
+    r = client.post('/chat', json={
+        'message': '问题',
+        'history': [{'role': 'assistant', 'content': 'x' * 9000}]})
+    assert r.status_code == 422
+
+
+def test_standalone_question_ignores_history(monkeypatch):
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
+    monkeypatch.setattr(api_module, 'agent_run', lambda *a, **k: {
+        'answer': '题材排名', 'steps': 1, 'trace': [], 'usage': {},
+        'model': 'fake', 'trace_id': 't'})
+
+    h1 = [{'role': 'user', 'content': '前面问过别的'},
+          {'role': 'assistant', 'content': '别的回答'}]
+    h2 = [{'role': 'user', 'content': '又一次不同的上下文'},
+          {'role': 'assistant', 'content': '另一个回答'}]
+    q = '2026-12-25 涨停最多的题材是哪个？'
+    r1 = client.post('/chat', json={'message': q, 'history': h1})
+    r2 = client.post('/chat', json={'message': q, 'history': h2})
+    assert r1.status_code == 200 and r1.json()['cached'] is False
+    assert r2.status_code == 200 and r2.json()['cached'] is True
+
+
+def test_followup_keeps_history_in_cache_key():
+    from agent import accounts
+    history = [{'role': 'user', 'content': '机器人今天几个涨停'}]
+    assert accounts.cache_history('那它呢', history) == history
+    assert accounts.cache_history('2026-12-25 涨停最多的题材是哪个？', history) == []
+
+
+def test_short_standalone_question_is_cacheable():
+    from agent import accounts
+    history = [{'role': 'user', 'content': '机器人今天几个涨停'}]
+    assert accounts.cache_history('你是谁', history) == []
+    assert accounts.cache_history('涨停几家', history) == []
+    assert accounts.cache_history('那它呢', history) == history
+    assert accounts.cache_history('还有呢', history) == history

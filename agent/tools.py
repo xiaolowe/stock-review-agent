@@ -524,7 +524,8 @@ def conditional(metric='sentiment', op='<', value=20,
     t = series(tname, end=end, days=days)
     if not s or not t:
         raise ValueError('可用数据不足，算不出条件统计')
-    verdict = _OPS.get(str(op).strip())
+    key = str(op or '').strip().strip('\"\'').replace('≤', '<=').replace('≥', '>=')
+    verdict = _OPS.get(key)
     if verdict is None:
         raise ValueError(f'不支持的比较符：{op}（支持 < > <= >=）')
     target_map = {p['date']: p['value'] for p in t['points']}

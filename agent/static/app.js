@@ -132,6 +132,32 @@
     return out.join('');
   }
 
+  // 明文 HTTP 下 navigator.clipboard 不可用，降级到 execCommand
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      try {
+        const ok = document.execCommand('copy');
+        ok ? resolve() : reject(new Error('copy failed'));
+      } catch (err) {
+        reject(err);
+      } finally {
+        ta.remove();
+      }
+    });
+  }
+
   function scrollToBottom() {
     chat.scrollTop = chat.scrollHeight;
   }
@@ -177,10 +203,102 @@
     return bubble;
   }
 
+  // 浏览器不给剪贴板权限时，退一步把 ID 选中，用户自己复制
+  function selectTraceId(box) {
+    const target = box.querySelector('.trace-id span');
+    if (!target || !window.getSelection) return;
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function showTraceModal(traceId) {
+    const mask = document.createElement('div');
+    mask.className = 'trace-mask';
+    const box = document.createElement('div');
+    box.className = 'trace-box';
+    box.innerHTML = `<div class="trace-head">
+        <span class="trace-title">trace ${String(traceId).slice(0, 8)}…</span>
+        <span class="trace-actions">
+          <button type="button" class="ghost" data-act="copy">复制 ID</button>
+          <button type="button" class="ghost" data-act="close">关闭</button>
+        </span>
+      </div>
+      <div class="trace-id">完整 ID：<span data-id>${escapeHtml(traceId)}</span></div>
+      <div class="trace-body">加载中…</div>`;
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+    const body = box.querySelector('.trace-body');
+    box.addEventListener('click', (e) => {
+      const act = e.target && e.target.dataset ? e.target.dataset.act : '';
+      if (act === 'close') mask.remove();
+      if (act === 'copy') {
+        copyText(traceId).then(() => {
+          e.target.textContent = '已复制';
+        }).catch(() => {
+          selectTraceId(box);
+          e.target.textContent = '已选中，按 ⌘C';
+        });
+      }
+    });
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) mask.remove();
+    });
+    const idNode = box.querySelector('.trace-id span');
+    if (idNode) idNode.addEventListener('click', () => selectTraceId(box));
+
+    fetch(`/trace/${traceId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => {
+        const spans = data.spans || [];
+        const byId = new Map(spans.map((s) => [s.span_id, s]));
+        const depthOf = (s) => {
+          let depth = 0;
+          let parent = s.parent_span_id;
+          while (parent && byId.has(parent) && depth < 8) {
+            depth += 1;
+            parent = byId.get(parent).parent_span_id;
+          }
+          return depth;
+        };
+        body.innerHTML = '';
+        spans.forEach((s) => {
+          const row = document.createElement('div');
+          row.className = `trace-row status-${String(s.status || 'unset').toLowerCase()}`;
+          row.style.paddingLeft = `${10 + depthOf(s) * 16}px`;
+          const ms = Number(s.duration_ms || 0);
+          row.innerHTML = `<span class="tr-name">${escapeHtml(s.name)}</span>
+            <span class="tr-ms">${ms.toFixed(1)}ms</span>
+            <span class="tr-status">${s.status && s.status !== 'UNSET' ? escapeHtml(s.status) : '—'}</span>`;
+          const err = s.attributes && (s.attributes['tool.error'] || s.attributes['error']);
+          if (err) {
+            const d = document.createElement('div');
+            d.className = 'tr-err';
+            d.textContent = err;
+            row.appendChild(d);
+          }
+          body.appendChild(row);
+        });
+        if (!spans.length) body.textContent = '这条 trace 没有 span';
+      })
+      .catch((err) => {
+        body.textContent = `加载失败：${err.message}`;
+      });
+  }
+
   function addMeta(bubble, steps, extra) {
     const meta = document.createElement('div');
     meta.className = 'meta';
+    // 同一工具失败后重试成功时，不把中间那次失败显示成红叉
+    const okTools = new Set((steps || []).filter((s) => s.ok).map((s) => s.tool));
+    let retries = 0;
     (steps || []).forEach((s) => {
+      if (!s.ok && okTools.has(s.tool)) {
+        retries += 1;
+        return;
+      }
       const t = document.createElement('span');
       t.className = `tool ${s.ok ? 'ok' : 'bad'}`;
       const ms = Number(s.latency_ms || 0);
@@ -188,22 +306,39 @@
       if (s.error) t.title = s.error;
       meta.appendChild(t);
     });
+    if (retries) {
+      const r = document.createElement('span');
+      r.className = 'tool retry';
+      r.textContent = `重试 ${retries} 次`;
+      r.title = '有一次参数错误，模型已自行修正';
+      meta.appendChild(r);
+    }
     if (extra && extra.trace_id) {
       const tr = document.createElement('span');
       tr.className = 'trace';
       tr.textContent = `trace ${String(extra.trace_id).slice(0, 8)}…`;
-      tr.title = '点击复制 trace_id';
-      tr.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(extra.trace_id);
-          tr.textContent = 'trace 已复制';
-        } catch (_) { /* ignore */ }
-      });
+      tr.title = '点击查看这次请求的 span';
+      tr.addEventListener('click', () => showTraceModal(extra.trace_id));
       meta.appendChild(tr);
     }
-    if (extra && extra.tokens) {
+    if (extra && extra.usage) {
+      const usage = extra.usage;
+      const total = Number(usage.total_tokens || 0);
+      const input = Number(usage.prompt_tokens || 0);
+      const output = Number(usage.completion_tokens || 0);
+      const fmt = (n) => n.toLocaleString('zh-CN');
       const tk = document.createElement('span');
-      tk.textContent = `${extra.tokens} tokens`;
+      if (extra.cached) {
+        tk.textContent = total
+          ? `缓存命中 · 本次 0 tokens（原始 ${fmt(total)}）`
+          : '缓存命中 · 本次 0 tokens';
+        tk.title = '这次没有调用模型；数字是首次生成这条回答时的消耗';
+      } else {
+        tk.textContent = total
+          ? `${fmt(total)} tokens（输入 ${fmt(input)} / 输出 ${fmt(output)}）`
+          : '0 tokens';
+        tk.title = `输入 ${input}，输出 ${output}，合计 ${total}`;
+      }
       meta.appendChild(tk);
     }
     if (meta.childElementCount) bubble.appendChild(meta);
@@ -319,15 +454,15 @@
     const md = bubble.querySelector('.md');
     md.innerHTML = renderMarkdown(data.answer || '（空回答）');
     [...bubble.querySelectorAll('.meta')].forEach((n) => n.remove());
-    const tokens = data.usage ? data.usage.total_tokens : 0;
-    addMeta(bubble, data.steps, { trace_id: data.trace_id, tokens });
+    addMeta(bubble, data.steps,
+            { trace_id: data.trace_id, usage: data.usage, cached: data.cached });
     const chartNode = renderChart(data.chart);
     const meta = bubble.querySelector('.meta');
     if (chartNode && meta) bubble.insertBefore(chartNode, meta);
     else if (chartNode) bubble.appendChild(chartNode);
     if (data.answer) {
       history.push({ role: 'user', content: question },
-                   { role: 'assistant', content: data.answer });
+                   { role: 'assistant', content: data.answer.slice(0, 2000) });
       if (history.length > HISTORY_LIMIT) history = history.slice(-HISTORY_LIMIT);
     }
     setFollowups();
@@ -358,6 +493,7 @@
           scrollToBottom();
         },
         (step) => {
+          if (!step.ok) return;  // 失败的那次等最终 meta 统一处理
           if (!liveMeta) {
             liveMeta = document.createElement('div');
             liveMeta.className = 'meta';

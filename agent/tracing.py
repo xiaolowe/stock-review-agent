@@ -18,6 +18,7 @@
 """
 import json
 import os
+import re
 import threading
 from contextlib import contextmanager
 from datetime import datetime
@@ -175,6 +176,15 @@ def get_tracer():
     return _tracer
 
 
+def _mark_ok(current):
+    """没出错就显式标 OK，避免 span 停在 UNSET 让人误以为状态未知。"""
+    try:
+        if current.status.status_code is not StatusCode.ERROR:
+            current.set_status(Status(StatusCode.OK))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 @contextmanager
 def span(name, **attributes):
     tracer = get_tracer()
@@ -186,6 +196,7 @@ def span(name, **attributes):
             if value is not None:
                 current.set_attribute(key, _attr(value))
         yield current
+        _mark_ok(current)
 
 
 @contextmanager
@@ -202,6 +213,7 @@ def detached_span(name, parent_ctx=None, **attributes):
             if value is not None:
                 current.set_attribute(key, _attr(value))
         yield current
+        _mark_ok(current)
     except BaseException as exc:
         try:
             current.record_exception(exc)
@@ -222,6 +234,54 @@ def context_of(span_obj):
 def span_trace_id(span_obj):
     ctx = span_obj.get_span_context()
     return format(ctx.trace_id, '032x') if ctx.is_valid else ''
+
+
+TRACE_ID_RE = re.compile(r'^[0-9a-f]{32}$')
+
+
+def trace_dir():
+    return Path(os.environ.get('TRACE_DIR', 'data/traces')).expanduser()
+
+
+def _trim_span(row):
+    attrs = {}
+    for key, value in (row.get('attributes') or {}).items():
+        attrs[key] = str(value)[:300]
+    return {
+        'name': row.get('name') or '',
+        'span_id': row.get('span_id') or '',
+        'parent_span_id': row.get('parent_span_id') or '',
+        'duration_ms': float(row.get('duration_ms') or 0),
+        'status': row.get('status') or 'UNSET',
+        'start_unix_nano': int(row.get('start_unix_nano') or 0),
+        'attributes': attrs,
+    }
+
+
+def load_trace(trace_id_value):
+    """按 trace_id 读当天的 JSONL；格式不对返回 None，找不到返回空列表。"""
+    if not TRACE_ID_RE.match(trace_id_value or ''):
+        return None
+    directory = trace_dir()
+    if not directory.is_dir():
+        return []
+    spans = []
+    for path in sorted(directory.glob('spans-*.jsonl'), reverse=True)[:7]:
+        try:
+            with open(path, encoding='utf-8') as f:
+                for line in f:
+                    if trace_id_value not in line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if row.get('trace_id') == trace_id_value:
+                        spans.append(_trim_span(row))
+        except OSError:
+            continue
+    spans.sort(key=lambda x: x['start_unix_nano'])
+    return spans
 
 
 def trace_id():

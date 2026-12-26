@@ -39,3 +39,11 @@ def test_conditional_no_match():
 def test_conditional_rejects_bad_op():
     r = client.get('/tools/conditional', params={'op': '='})
     assert r.status_code == 422
+
+
+def test_conditional_tolerates_quoted_op():
+    from agent.tool_specs import dispatch
+    out = dispatch('get_conditional', {
+        'metric': 'sentiment', 'op': '<="', 'value': 20,
+        'target': 'limit_up_count', 'end': '20261225'})
+    assert out['n'] > 0

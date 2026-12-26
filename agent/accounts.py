@@ -202,6 +202,30 @@ def _normalize(question):
     return re.sub(r'\s+', '', (question or '').lower())
 
 
+_FOLLOWUP_WORDS = ('它', '他', '她', '刚才', '上面', '前面', '那只', '这只',
+                   '这个题材', '那个题材', '该股', '呢')
+
+
+def is_standalone(question):
+    """不依赖上文的问法：不含指代词、不以「那/这/其/该」开头。
+    不按长度判断——「你是谁」这类短问题同样独立，按长度会永远命中不了缓存。"""
+    q = (question or '').strip()
+    if not q:
+        return False
+    if any(word in q for word in _FOLLOWUP_WORDS):
+        return False
+    if q[0] in '那这其该':
+        return False
+    return True
+
+
+def cache_history(question, history):
+    """独立问题忽略历史参与缓存 key，避免同一句话因上下文不同反复重复调用模型。"""
+    if history and is_standalone(question):
+        return []
+    return history
+
+
 def _history_sig(history):
     return '|'.join(f"{t.get('role')}:{_normalize(t.get('content'))[:300]}"
                     for t in (history or []))
