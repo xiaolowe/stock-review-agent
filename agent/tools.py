@@ -105,30 +105,82 @@ def _read_theme_file(name):
     return {}
 
 
-def theme_aliases():
-    """题材别名表：theme_synonyms（标签→题材）+ theme_dict（题材→关键词）。"""
+def _theme_core():
+    """取数项目的归类核心（core/theme_rank_v1.py）；缺失时退回本地简化实现。"""
+    try:
+        import theme_rank_v1 as tr
+    except Exception:  # noqa: BLE001
+        return None
+    return tr
+
+
+def _theme_keyword_groups():
+    """(题材, 关键词) 列表，顺序与取数项目一致：内置表在前，学习到的题材在后。"""
     def build():
-        aliases = {}
-        for raw, target in _read_theme_file('theme_synonyms.json').items():
-            key, value = _norm_theme(raw), str(target or '').strip()
-            if key and value:
-                aliases[key] = value
+        groups = []
+        try:
+            from theme_rank_v1 import THEMES as builtin
+            groups.extend([(name, tuple(words or ())) for name, words in builtin])
+        except Exception:  # noqa: BLE001
+            pass
         for theme, words in _read_theme_file('theme_dict.json').items():
             name = str(theme or '').strip()
-            if not name:
-                continue
-            aliases.setdefault(_norm_theme(name), name)
-            for word in words or []:
-                key = _norm_theme(str(word))
-                if key:
-                    aliases.setdefault(key, name)
-        # 内置关键词表（theme_rank_v1.THEMES，36 组 663 个关键词）：
-        # 只在没有学到别名时兜底，保证管线里登记过的说法都能命中
+            if name:
+                groups.append((name, tuple(str(w) for w in (words or []))))
+        return groups
+    return _cached(('theme_keyword_groups',), build)
+
+
+def _theme_key(name):
+    """题材名的顺序无关键：「百货 / 消费」与「消费 / 百货」视为同一个。"""
+    parts = [p.strip() for p in str(name or '').split('/') if p.strip()]
+    return '|'.join(sorted(parts)) if parts else ''
+
+
+def theme_aliases():
+    """题材别名表：内置关键词优先，学习别名只补缺，且目标题材必须真实存在。"""
+    def build():
+        aliases = {}
         try:
             from theme_rank_v1 import THEMES as builtin
         except Exception:  # noqa: BLE001
             builtin = ()
+        valid = {}
+        keyword_theme = {}
         for name, words in builtin:
+            if not name:
+                continue
+            valid[_theme_key(name)] = name
+            aliases.setdefault(_norm_theme(name), name)
+            for word in words or []:
+                key = _norm_theme(str(word))
+                if key:
+                    keyword_theme.setdefault(key, name)
+                    aliases.setdefault(key, name)
+        # 学习表可能出现新题材（快照里真实存在的主题材也算有效目标）
+        try:
+            for row in _rows():
+                theme = (row.get('主题材') or '').strip()
+                if theme:
+                    valid.setdefault(_theme_key(theme), theme)
+        except Exception:  # noqa: BLE001
+            pass
+
+        def canonical(target):
+            """把旧名对齐到现行题材：
+            - 换序/改名后的同名题材（百货 / 消费 → 消费 / 百货）
+            - 旧题材名如今是某题材的关键词（人形机器人 → 机器人）
+            """
+            name = str(target or '').strip()
+            return (valid.get(_theme_key(name))
+                    or keyword_theme.get(_norm_theme(name)))
+
+        for raw, target in _read_theme_file('theme_synonyms.json').items():
+            key, name = _norm_theme(raw), canonical(str(target or ''))
+            if key and name:
+                aliases.setdefault(key, name)
+        for theme, words in _read_theme_file('theme_dict.json').items():
+            name = canonical(str(theme or ''))
             if not name:
                 continue
             aliases.setdefault(_norm_theme(name), name)
@@ -141,19 +193,30 @@ def theme_aliases():
 
 
 def _match_theme(query, themes):
-    q = _norm_theme(query)
+    text = str(query or '').strip()
+    q = _norm_theme(text)
     if not q:
         return None
-    for theme in themes:
-        if _norm_theme(theme) == q:
-            return theme
-    # 别名：theme_synonyms / theme_dict 里登记过的说法（如「AI Agent」）
+    by_norm = {_norm_theme(t): t for t in themes}
+    # 1) 题材名完全一致
+    if q in by_norm:
+        return by_norm[q]
+    # 2) 显式钉住的歧义标签（与取数项目 TAG_PINS 一致）
+    core = _theme_core()
+    pin = core.pin_of(text) if core else None
+    if pin and _norm_theme(pin) in by_norm:
+        return by_norm[_norm_theme(pin)]
+    # 3) 关键词子串命中（「算力PCB订单饱满」→ 算力 / 数据中心），按内置表顺序
+    for name, words in _theme_keyword_groups():
+        for word in words:
+            word = str(word or '')
+            if word and word in text and _norm_theme(name) in by_norm:
+                return by_norm[_norm_theme(name)]
+    # 4) 别名表（同义词/学习结果）
     alias = theme_aliases().get(q)
-    if alias:
-        want = _norm_theme(alias)
-        for theme in themes:
-            if _norm_theme(theme) == want:
-                return theme
+    if alias and _norm_theme(alias) in by_norm:
+        return by_norm[_norm_theme(alias)]
+    # 5) 包含关系兜底
     candidates = [t for t in themes
                   if q in _norm_theme(t) or _norm_theme(t) in q]
     return candidates[0] if len(candidates) == 1 else None
@@ -661,8 +724,10 @@ def reasons(day='', top=10, min_count=1):
     examples = defaultdict(list)
     for row in rows:
         raw = row.get('涨停原因') or ''
-        for tag in re.split(r'[+＋、,，/]', raw):
-            tag = tag.strip()
+        core = _theme_core()
+        parts = core.split_tags(raw) if core else re.split(r'[+＋、,，/]', raw)
+        for tag in parts:
+            tag = str(tag).strip()
             if len(tag) < 2:
                 continue
             counts[tag] += 1

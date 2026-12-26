@@ -368,10 +368,16 @@ theme_synonyms.json     自动归并的同义词
 2. `theme_synonyms.json`（标签 → 题材，管线自动学习）；
 3. `theme_dict.json`（题材 → 额外关键词，管线自动学习）。
 
-**关键词表以取数项目为准**：要改只改 `a-share-theme-review`，agent 不维护副本——本地的 `core/` 由 `sync_shared.py` 每日同步，云端是直连 `/opt/stock-video/core` 的软链。后两份由取数项目维护并持续扩充，学到的新说法优先级高于内置表；agent 只读，
+匹配规则与取数项目的 `theme_rank_v1.py` 对齐：标签只按 `+` 拆（引号内不拆、清零宽字符）、显式钉住的歧义标签优先（光伏硅片→光伏）、关键词按子串命中并按内置表顺序取第一个。
+
+两种表的主源不同，别搞混：
+
+**唯一主源是取数项目 `a-share-theme-review`**：共享代码（`core/` `fetch/` `analysis/`）和题材关键词表都在那里改，再由 `scripts/sync_shared.py` 推送过来；本仓库里的 `core/` 等是下游副本，不要直接改。云端 `/opt/stock-agent/core` 是直连 `/opt/stock-video/core` 的软链，只有一份；运行时学习表 `theme_dict.json` / `theme_synonyms.json` 也由取数项目生成，agent 只读。
+
+`tests/test_shared_sync.py` 会在本地比对 13 个共享文件的哈希，只改一边测试就会失败。后两份由取数项目维护并持续扩充。合并规则：**内置表优先**，学习别名只补缺；且学习别名的目标题材必须真实存在（内置 36 组或快照里出现过的主题材），题材改名会自动对齐：「百货 / 消费」→「消费 / 百货」按换序归一，「人形机器人」这类旧题材名如果已是某题材的关键词，就落到该题材（→ 机器人），否则丢弃——历史上自动学习写出过 ASIC定制→百货 / 消费 这类错误映射。agent 只读，
 从数据目录的上级读取（本地是 `a-share-theme-review/`，云端是 `/opt/stock-video/`），
 改完 5 分钟内生效；仓库里不再保留副本，避免两份来源漂移。
-云端没有取数项目时，靠数据包带上学习增量：`daily_run` 会把这两份 JSON 复制到 `data/theme/`，`agent.datastore` 的 `theme/*.json` 规则随数据上传到 MySQL、容器启动落盘；内置的 663 个关键词随镜像里的 `core/theme_rank_v1.py` 走。文件缺失时别名为空，只影响别名匹配。
+云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目根读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词随镜像里的 `core/theme_rank_v1.py` 走。文件缺失时别名为空，只影响别名匹配。
 这样「AI Agent」「人形机器人」这类说法能落到已有题材上，而不是直接报「没数据」。
 
 ## 共享代码主源

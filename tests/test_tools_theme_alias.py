@@ -45,3 +45,46 @@ def test_theme_file_search_order(monkeypatch, tmp_path):
     aliases = tools.theme_aliases()
     assert aliases.get(tools._norm_theme('数据包标签')) == '机器人'
     tools._CACHE.clear()
+
+
+def test_learned_alias_with_unknown_target_is_dropped(monkeypatch):
+    tools._CACHE.clear()
+    real = tools._read_theme_file
+    monkeypatch.setattr(tools, '_read_theme_file', lambda name: (
+        {'坏标签': '不存在的题材'} if name == 'theme_synonyms.json'
+        else {} if name == 'theme_dict.json' else real(name)))
+    aliases = tools.theme_aliases()
+    assert tools._norm_theme('坏标签') not in aliases
+    # 内置关键词仍然生效
+    assert aliases.get(tools._norm_theme('人形机器人')) == '机器人'
+    tools._CACHE.clear()
+
+
+def test_renamed_theme_target_is_aligned(monkeypatch):
+    tools._CACHE.clear()
+    real = tools._read_theme_file
+    monkeypatch.setattr(tools, '_read_theme_file', lambda name: (
+        {'老词': '百货 / 消费'} if name == 'theme_synonyms.json'
+        else {} if name == 'theme_dict.json' else real(name)))
+    aliases = tools.theme_aliases()
+    assert aliases.get(tools._norm_theme('老词')) == '消费 / 百货'
+    tools._CACHE.clear()
+
+
+def test_legacy_theme_name_maps_via_keyword(monkeypatch):
+    tools._CACHE.clear()
+    real = tools._read_theme_file
+    monkeypatch.setattr(tools, '_read_theme_file', lambda name: (
+        {'旧词': '人形机器人'} if name == 'theme_synonyms.json'
+        else {} if name == 'theme_dict.json' else real(name)))
+    aliases = tools.theme_aliases()
+    assert aliases.get(tools._norm_theme('旧词')) == '机器人'
+    tools._CACHE.clear()
+
+
+def test_pin_and_substring_matching():
+    themes = {'光伏', '算力 / 数据中心', 'PCB / 电子硬件', '机器人'}
+    assert tools._match_theme('光伏硅片', themes) == '光伏'
+    assert tools._match_theme('算力PCB订单饱满', themes) == '算力 / 数据中心'
+    assert tools._match_theme('人形机器人', themes) == '机器人'
+    assert tools._match_theme('三季报预增', themes) is None

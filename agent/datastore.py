@@ -24,8 +24,19 @@ PATTERNS = [
     'breadth5.csv',
     'money_flow/*.csv',
     'intraday/web/pool_close_*.csv',
-    'theme/*.json',
 ]
+
+# 关键词表在项目根（数据项目维护，agent 仓库不放副本）；
+# 上云时按虚拟路径存进 data_files，容器启动落到 data/theme/。
+PROJECT_THEME_FILES = {
+    'theme_dict.json': 'theme/theme_dict.json',
+    'theme_synonyms.json': 'theme/theme_synonyms.json',
+}
+
+
+def _theme_source():
+    """关键词表在数据项目根（data 的上级，按软链解析）。"""
+    return Path(os.path.dirname(os.path.realpath(DATA_DIR)))
 
 
 def _now():
@@ -42,11 +53,16 @@ def candidates(root=None):
 
 def upload(root=None):
     root = Path(root or DATA_DIR)
+    items = [(p.relative_to(root).as_posix(), p) for p in candidates(root)]
+    source = _theme_source()
+    for name, rel in PROJECT_THEME_FILES.items():
+        path = source / name
+        if path.is_file():
+            items.append((rel, path))
     conn = db.connect()
     count = total = 0
     try:
-        for path in candidates(root):
-            rel = path.relative_to(root).as_posix()
+        for rel, path in items:
             content = path.read_bytes()
             db.execute(
                 conn,

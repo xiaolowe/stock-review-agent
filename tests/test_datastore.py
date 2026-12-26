@@ -11,8 +11,9 @@ def tmp_db(tmp_path, monkeypatch):
     yield
 
 
-def test_upload_and_materialize(tmp_path):
+def test_upload_and_materialize(tmp_path, monkeypatch):
     root = tmp_path / 'data'
+    monkeypatch.setattr(datastore, 'DATA_DIR', root)  # 隔离项目关键词表
     (root / 'money_flow').mkdir(parents=True)
     (root / 'intraday' / 'web').mkdir(parents=True)
     (root / 'limit_up_snapshots.csv').write_text('日期,代码\n20261225,1\n')
@@ -41,3 +42,17 @@ def test_upload_and_materialize(tmp_path):
 def test_materialize_skipped_without_flag(monkeypatch):
     monkeypatch.delenv('DATA_FROM_MYSQL', raising=False)
     assert datastore.materialize_if_configured() is None
+
+
+def test_upload_includes_project_theme_files(tmp_path, monkeypatch):
+    from agent import datastore
+    monkeypatch.setattr(datastore.db, 'DB_PATH', tmp_path / 'app.db')
+    project = tmp_path / 'project'
+    (project / 'data').mkdir(parents=True)
+    (project / 'theme_dict.json').write_text('{}', encoding='utf-8')
+    (project / 'theme_synonyms.json').write_text('{}', encoding='utf-8')
+    monkeypatch.setattr(datastore, 'DATA_DIR', project / 'data')
+    out = datastore.upload(root=project / 'data')
+    assert out['files'] >= 2
+    paths = {r['path'] for r in datastore.list_files()}
+    assert {'theme/theme_dict.json', 'theme/theme_synonyms.json'} <= paths
