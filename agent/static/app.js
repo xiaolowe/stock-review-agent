@@ -24,6 +24,111 @@
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/^(\s*)[-*]\s+/gm, '$1• ');
 
+  // 模型输出的是 Markdown（表格/标题/列表居多）。先整体转义，再按行还原成 HTML，
+  // 保证模型内容不会注入标签。
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+
+  const splitRow = (line) => line
+    .replace(/^\s*\|/, '')
+    .replace(/\|\s*$/, '')
+    .split('|')
+    .map((c) => c.trim());
+
+  function renderMarkdown(src) {
+    const lines = escapeHtml(String(src || ''))
+      .replace(/\r\n?/g, '\n')
+      .split('\n');
+    const out = [];
+    let list = null;
+    const closeList = () => {
+      if (list) { out.push(`</${list}>`); list = null; }
+    };
+    const isTableSep = (s) => /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(s) && s.includes('-');
+
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      const t = line.trim();
+
+      if (!t) { closeList(); i += 1; continue; }
+
+      if (t.startsWith('```')) {
+        closeList();
+        const buf = [];
+        i += 1;
+        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+          buf.push(lines[i]);
+          i += 1;
+        }
+        i += 1;
+        out.push(`<pre><code>${buf.join('\n')}</code></pre>`);
+        continue;
+      }
+
+      if (t.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        closeList();
+        const head = splitRow(t);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+          rows.push(splitRow(lines[i]));
+          i += 1;
+        }
+        const th = head.map((c) => `<th>${inline(c)}</th>`).join('');
+        const tr = rows
+          .map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`)
+          .join('');
+        out.push(`<div class="md-table"><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`);
+        continue;
+      }
+
+      const heading = t.match(/^(#{1,6})\s+(.*)$/);
+      if (heading) {
+        closeList();
+        const n = heading[1].length;
+        out.push(`<h${n}>${inline(heading[2])}</h${n}>`);
+        i += 1;
+        continue;
+      }
+
+      if (/^([-*_])\1{2,}$/.test(t)) { closeList(); out.push('<hr>'); i += 1; continue; }
+
+      if (/^>\s?/.test(t)) {
+        closeList();
+        out.push(`<blockquote>${inline(t.replace(/^>\s?/, ''))}</blockquote>`);
+        i += 1;
+        continue;
+      }
+
+      const ul = t.match(/^[-*+]\s+(.*)$/);
+      const ol = t.match(/^\d+[.)]\s+(.*)$/);
+      if (ul || ol) {
+        const kind = ul ? 'ul' : 'ol';
+        if (list !== kind) { closeList(); out.push(`<${kind}>`); list = kind; }
+        out.push(`<li>${inline((ul || ol)[1])}</li>`);
+        i += 1;
+        continue;
+      }
+
+      closeList();
+      const para = [t];
+      i += 1;
+      while (i < lines.length) {
+        const nt = lines[i].trim();
+        if (!nt || nt.includes('|') || /^(#{1,6})\s/.test(nt) || /^[-*+]\s+/.test(nt)
+            || /^\d+[.)]\s+/.test(nt) || nt.startsWith('```')) break;
+        para.push(nt);
+        i += 1;
+      }
+      out.push(`<p>${para.map(inline).join('<br>')}</p>`);
+    }
+    closeList();
+    return out.join('');
+  }
+
   function scrollToBottom() {
     chat.scrollTop = chat.scrollHeight;
   }
@@ -58,7 +163,7 @@
     avatar.textContent = role === 'user' ? '我' : '复';
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    bubble.innerHTML = format(text);
+    bubble.innerHTML = role === 'assistant' ? renderMarkdown(text) : format(text);
     msg.appendChild(avatar);
     msg.appendChild(bubble);
     chat.appendChild(msg);
