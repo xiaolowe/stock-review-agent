@@ -53,10 +53,22 @@ def fmt_value(v):
     return str(v)
 
 
+OP_WORDS = {
+    '<': ('<', '低于', '小于', '不足'),
+    '>': ('>', '高于', '大于', '超过'),
+    '<=': ('<=', '≤', '不高于'),
+    '>=': ('>=', '≥', '不低于'),
+}
+
+
 def present(v, answer):
     s = fmt_value(v)
     plain = answer.replace(' ', '').replace('\u3000', '')
     key = s.replace(' ', '')
+    # 工具参数里的比较符，回答里通常写成「低于/高于」，不能要求出现字面符号
+    if isinstance(v, str) and v.strip() in OP_WORDS:
+        return any(w in answer or w.replace(' ', '') in plain
+                   for w in OP_WORDS[v.strip()])
     if key in plain:
         return True
     # 题材名分隔符差异：电力 / 电网 vs 电力、电网
@@ -154,7 +166,7 @@ def main():
             'id': q['id'], 'category': q['category'],
             'question': q['question'], 'answer': answer,
             'expected_tools': expected_tools, 'actual_tools': actual_tools,
-            'tool_exact': sorted(expected_tools) == sorted(actual_core),
+            'tool_exact': set(expected_tools) == set(actual_core),
             'tool_cover': set(expected_tools) <= covered,
             'values': len(values), 'missing_values': missing,
             'passed': ok and not error, 'error': error,

@@ -296,13 +296,12 @@ def main():
               [check('n', sv['n']),
                check('points.0.date', sv['points'][0]['date'])])]))
 
-    sv = tools.series('limit_up_count', days=20)
+    ex_low = tools.extremes('limit_up_count', 1, 'bottom', days=20)
     questions.append(q(
-        'series-04', 'series', '最近 20 个交易日涨停家数最低是多少？',
-        [step('get_series', '/tools/series',
-              {'metric': 'limit_up_count', 'days': 20},
-              [check('stats.min', sv['stats']['min']),
-               check('n', sv['n'])])]))
+        'series-04', 'extremes', '最近 20 个交易日涨停家数最低是多少？',
+        [step('get_extremes', '/tools/extremes',
+              {'metric': 'limit_up_count', 'days': 20, 'n': 1, 'order': 'bottom'},
+              [check('points.0.value', ex_low['points'][0]['value'])])]))
 
     ex = tools.extremes('sentiment', 5, 'bottom', days=60)
     questions.append(q(

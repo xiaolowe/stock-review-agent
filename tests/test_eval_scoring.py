@@ -20,3 +20,11 @@ def test_present_numeric_and_streak():
 def test_summary_is_equivalent_to_components():
     covered = TOOL_EQUIV['get_summary']
     assert {'get_sentiment', 'get_ranking', 'get_breadth', 'get_ladder'} <= covered
+
+
+def test_present_accepts_chinese_comparison_words():
+    from eval.run_agent import present
+    assert present('<', '情绪温度低于 20 分的有一天')
+    assert present('<', '连续 1 天 < 20')
+    assert not present('<', '情绪温度高于 20 分')
+    assert present('>=', '不低于 10 家')

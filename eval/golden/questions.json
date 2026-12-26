@@ -2270,26 +2270,24 @@
     },
     {
       "id": "series-04",
-      "category": "series",
+      "category": "extremes",
       "question": "最近 20 个交易日涨停家数最低是多少？",
       "status": "ready",
       "steps": [
         {
-          "tool": "get_series",
-          "path": "/tools/series",
+          "tool": "get_extremes",
+          "path": "/tools/extremes",
           "params": {
             "metric": "limit_up_count",
-            "days": 20
+            "days": 20,
+            "n": 1,
+            "order": "bottom"
           },
           "status": 200,
           "checks": [
             {
-              "path": "stats.min",
+              "path": "points[0].value",
               "value": 24
-            },
-            {
-              "path": "n",
-              "value": 20
             }
           ]
         }
