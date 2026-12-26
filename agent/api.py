@@ -22,7 +22,6 @@ import httpx
 from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from opentelemetry.trace import Status, StatusCode
 
 from . import accounts, suggestions, tools
@@ -226,12 +225,21 @@ def _require_admin(request):
         raise HTTPException(status_code=401, detail='管理令牌错误')
 
 
+NO_CACHE = {'Cache-Control': 'no-cache, must-revalidate'}
+
+
 @app.get('/', include_in_schema=False)
 def root():
-    return FileResponse(STATIC_DIR / 'index.html')
+    return FileResponse(STATIC_DIR / 'index.html', headers=NO_CACHE)
 
 
-app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
+@app.get('/static/{path:path}', include_in_schema=False)
+def static_files(path: str):
+    """静态资源每次重新校验，避免改完前端后浏览器一直用旧缓存。"""
+    target = (STATIC_DIR / path).resolve()
+    if STATIC_DIR.resolve() not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail='Not Found')
+    return FileResponse(target, headers=NO_CACHE)
 
 
 @app.get('/health', response_model=HealthOut, tags=['meta'])
