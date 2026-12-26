@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 from opentelemetry import trace as otel_trace
+from opentelemetry.trace import Status, StatusCode, set_span_in_context
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import (
@@ -53,6 +54,9 @@ class _NoopSpan:
 
     def record_exception(self, _exc):
         pass
+
+    def get_span_context(self):
+        return otel_trace.INVALID_SPAN_CONTEXT
 
 
 class JsonlSpanExporter(SpanExporter):
@@ -182,6 +186,42 @@ def span(name, **attributes):
             if value is not None:
                 current.set_attribute(key, _attr(value))
         yield current
+
+
+@contextmanager
+def detached_span(name, parent_ctx=None, **attributes):
+    """不挂到当前线程上下文的 span：流式生成器在线程池里分段执行，
+    attach/detach 会落到不同的 context 副本里而报错，这里显式传父子关系。"""
+    tracer = get_tracer()
+    if tracer is None:
+        yield _NoopSpan()
+        return
+    current = tracer.start_span(name, context=parent_ctx)
+    try:
+        for key, value in attributes.items():
+            if value is not None:
+                current.set_attribute(key, _attr(value))
+        yield current
+    except BaseException as exc:
+        try:
+            current.record_exception(exc)
+            current.set_status(Status(StatusCode.ERROR, str(exc)))
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+    finally:
+        current.end()
+
+
+def context_of(span_obj):
+    if isinstance(span_obj, _NoopSpan):
+        return None
+    return set_span_in_context(span_obj)
+
+
+def span_trace_id(span_obj):
+    ctx = span_obj.get_span_context()
+    return format(ctx.trace_id, '032x') if ctx.is_valid else ''
 
 
 def trace_id():

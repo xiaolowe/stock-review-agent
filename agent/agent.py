@@ -21,7 +21,8 @@ from opentelemetry.trace import Status, StatusCode
 from . import llm
 from .prompts import SYSTEM_PROMPT
 from .tool_specs import TOOLS, ToolError, dispatch, tool_result_content
-from .tracing import span, trace_id
+from .tracing import (context_of, detached_span, span, span_trace_id,
+                      trace_id)
 
 DEFAULT_BASE = llm.DEFAULT_DEEPSEEK_BASE
 DEFAULT_MODEL = llm.DEFAULT_DEEPSEEK_MODEL
@@ -224,10 +225,12 @@ def run_stream(question, model=None, max_steps=4, history=None,
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
     state = {}
+    holder = {}
 
     def consume(msgs, tools, step):
         content, calls = [], {}
-        with span('llm.chat', **{'llm.model': model, 'llm.step': step}) as llm_span:
+        with detached_span('llm.chat', holder.get('ctx'),
+                           **{'llm.model': model, 'llm.step': step}) as llm_span:
             t0 = time.perf_counter()
             for chunk in stream_fn(msgs, tools, model):
                 for k in usage:
@@ -256,9 +259,10 @@ def run_stream(question, model=None, max_steps=4, history=None,
         state['content'] = ''.join(content)
         state['calls'] = calls
 
-    with span('agent.run', **{'agent.question': question, 'agent.model': model,
-                              'agent.max_steps': max_steps,
-                              'agent.stream': True}) as root:
+    with detached_span('agent.run', **{
+            'agent.question': question, 'agent.model': model,
+            'agent.max_steps': max_steps, 'agent.stream': True}) as root:
+        holder['ctx'] = context_of(root)
         for step in range(1, max_steps + 1):
             for kind, text in consume(messages, TOOLS, step):
                 if kind == 'delta':
@@ -269,7 +273,7 @@ def run_stream(question, model=None, max_steps=4, history=None,
                 _finish_root(root, answer, step, usage)
                 yield {'type': 'done', 'answer': answer, 'trace': trace,
                        'usage': usage, 'steps': step, 'model': model,
-                       'fallback': False, 'trace_id': trace_id()}
+                       'fallback': False, 'trace_id': span_trace_id(root)}
                 return
 
             messages.append(_tool_call_message(calls))
@@ -278,9 +282,10 @@ def run_stream(question, model=None, max_steps=4, history=None,
                 name = call['name'] or ''
                 raw = call['arguments'] or '{}'
                 t0 = time.perf_counter()
-                with span(f'tool.{name or "unknown"}',
-                          **{'tool.name': name, 'tool.step': step,
-                             'tool.arguments': raw}) as tool_span:
+                with detached_span(f'tool.{name or "unknown"}',
+                                   holder.get('ctx'),
+                                   **{'tool.name': name, 'tool.step': step,
+                                      'tool.arguments': raw}) as tool_span:
                     try:
                         args = json.loads(raw) if isinstance(raw, str) else raw
                         result = dispatch(name, args)
@@ -327,7 +332,7 @@ def run_stream(question, model=None, max_steps=4, history=None,
         _finish_root(root, answer, max_steps + 1, usage, ok=ok)
         yield {'type': 'done', 'answer': answer, 'trace': trace,
                'usage': usage, 'steps': max_steps + 1, 'model': model,
-               'fallback': True, 'trace_id': trace_id()}
+               'fallback': True, 'trace_id': span_trace_id(root)}
 
 
 def main():

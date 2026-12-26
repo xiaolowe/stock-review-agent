@@ -262,7 +262,7 @@
         else if (ev.type === 'error') error = ev.detail || '请求失败';
       }
     }
-    if (error) throw new Error(error);
+    if (error && !done) throw new Error(error);
     return done;
   }
 
