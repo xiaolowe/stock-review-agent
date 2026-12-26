@@ -1,7 +1,12 @@
 <view class="page">
   <view class="hero">
-    <view class="title">舟衡复盘助手</view>
-    <view class="sub">数据截至 {{latestDay}} · 只读复盘 · 不构成投资建议</view>
+    <view class="brand-row">
+      <image class="brand-logo" src="/assets/icon_symbol_144.png" mode="aspectFill" />
+      <view>
+        <view class="title">舟衡复盘助手</view>
+        <view class="sub">数据截至 {{latestDay}} · 只读复盘 · 不构成投资建议</view>
+      </view>
+    </view>
   </view>
 
   <view class="card" tt:if="{{summary}}">
@@ -34,5 +39,5 @@
     <button class="ghost" bindtap="openMe">我的</button>
   </view>
 
-  <view class="foot">数据来自收盘快照；AI 生成内容仅供参考。</view>
+  <view class="foot">全部功能免费 · 每日次数限制 · 数据来自收盘快照</view>
 </view>

@@ -51,8 +51,5 @@ module.exports = {
   },
   me() {
     return request('/auth/me');
-  },
-  redeem(code) {
-    return request('/auth/redeem', { method: 'POST', data: { code } });
   }
 };

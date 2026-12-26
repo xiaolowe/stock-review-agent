@@ -1,6 +1,6 @@
 # ADR 0007：会员用兑换码交付，额度只计未命中缓存的问题
 
-- **状态**：Accepted
+- **状态**：Accepted（小程序端部分被 ADR 0009 取代：小程序只做免费额度，兑换码仅用于网页/私域）
 - **日期**：2026-12-26
 - **相关**：`agent/accounts.py`、`agent/api.py`、`miniprogram/`、ADR 0005
 

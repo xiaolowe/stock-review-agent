@@ -35,6 +35,13 @@
   flex: none;
 }
 
+.avatar-img {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+  flex: none;
+}
+
 .msg.assistant .avatar {
   color: #fff;
   background: linear-gradient(135deg, #2f6bff, #5b93ff);
@@ -60,6 +67,12 @@
 .text {
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+.ai-tag {
+  margin-bottom: 10rpx;
+  color: #7fb0ff;
+  font-size: 20rpx;
 }
 
 .steps {

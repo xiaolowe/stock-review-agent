@@ -9,19 +9,3 @@
 .row:last-child {
   border-bottom: none;
 }
-
-.input {
-  height: 80rpx;
-  padding: 0 20rpx;
-  background: #1a2431;
-  border: 1rpx solid #253243;
-  border-radius: 16rpx;
-  color: #e7eef7;
-  font-size: 28rpx;
-}
-
-.redeem {
-  margin-top: 24rpx;
-  height: 84rpx;
-  line-height: 84rpx;
-}

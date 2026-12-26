@@ -10,5 +10,6 @@
 | [0006](0006-douyin-miniprogram-skeleton.md) | 抖音小程序先做原生骨架，类目未定不提交 | Accepted |
 | [0007](0007-membership-codes-and-quota.md) | 会员用兑换码交付，额度只计未命中缓存的问题 | Accepted |
 | [0008](0008-douyin-cloud-migration.md) | 抖音云迁移采用模型适配 + 存储适配，本地开发路径不变 | Accepted |
+| [0009](0009-miniprogram-free-only.md) | 小程序不承载付费，付费留在网页/私域 | Accepted |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。
