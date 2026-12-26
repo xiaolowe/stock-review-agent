@@ -91,6 +91,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
 | `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
 | `POST /chat/stream` | 同一套逻辑的 SSE 版本：`delta` 片段、`step` 工具进度、`done` 最终结果 |
+| `GET /trace/{trace_id}` | 按 trace_id 返回这次请求的 span（页面上点 trace 展开） |
 | `POST /auth/douyin` | 小程序 `tt.login` 的 code 换会话 token |
 | `GET /auth/me` | 当前用户、会员状态与今日额度 |
 | `GET /admin/questions?day=&status=&limit=` | 最近提问：问题、工具、状态（ok/cached/fallback/error） |
@@ -110,7 +111,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 ```
 
 首屏会按最新交易日生成 6 个建议问题；回答下方展示工具调用（耗时/成功）、trace_id
-和 token 用量。页面是纯静态 HTML/CSS/JS（`agent/static/`），没有前端构建步骤。
+和 token 用量（输入/输出分开；缓存命中显示 0）。页面是纯静态 HTML/CSS/JS（`agent/static/`），没有前端构建步骤。
 回答按 Markdown 渲染（表格、标题、列表、代码），渲染前先整体转义，模型内容不能注入标签。
 静态资源带 `Cache-Control: no-cache` 和版本号，改完前端刷新即可，不会卡在旧缓存。
 
@@ -127,6 +128,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 
 - 免费用户 10 次/日、会员 50 次/日（`FREE_DAILY`、`MEMBER_DAILY` 可改）；
 - **只统计未命中缓存的请求**，同一问题同一天重复问不扣额度；
+  缓存 key = 问题 + 日期 + 追问历史；独立问题（不含「它/那/呢」这类指代）忽略历史，换个对话问同一句也能命中。缓存的是最终回答、工具步骤和用量，工具查询另有 5 分钟内存缓存。
 - 抖音小程序按平台规则不承载付费，只使用免费额度；兑换码仅用于网页/私域；
 - 兑换码 30 天有效、一码一用，用 `agent.accounts` 生成：
 
@@ -227,6 +229,7 @@ docker run -p 8012:8012 \
 
 - `daily_run.sh` 收盘后自动 rsync 代码到这里并 `systemctl restart stock-agent`，同时同步
   `sentiment.csv`；设 `SKIP_AGENT_DEPLOY=1` 可跳过。
+- `SHOW_TRACE`：页面上是否显示 trace（默认 1）；给用户用的版本设 0，回答里不再返回 trace_id，`/trace/*` 也返回 404。
 - 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
   防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
 - 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。
