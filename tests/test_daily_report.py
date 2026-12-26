@@ -33,6 +33,8 @@ def test_generate_caches_and_get(monkeypatch):
 
 
 def test_report_endpoint(monkeypatch):
+    from agent import api as api_module
+    monkeypatch.setattr(api_module, '_resolve_day', lambda date: date or '20261225')
     monkeypatch.setattr(daily_report, 'api_key', lambda: 'test')
     monkeypatch.setattr(daily_report, 'run', lambda *a, **k: {
         'answer': '报告正文', 'trace': [], 'usage': {}, 'model': 'fake'})
