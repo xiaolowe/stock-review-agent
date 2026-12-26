@@ -13,5 +13,6 @@
 | [0009](0009-miniprogram-free-only.md) | 小程序不承载付费，付费留在网页/私域 | Accepted |
 | [0010](0010-multiturn-history.md) | 多轮追问由前端携带历史，缓存按历史分键 | Accepted |
 | [0011](0011-streaming-and-charts.md) | 流式用 SSE，图表由后端给数据点、前端画 SVG | Accepted |
+| [0012](0012-self-and-user-profiles.md) | 自用版与用户版共用一套代码，用 profile 区分 | Proposed |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。
