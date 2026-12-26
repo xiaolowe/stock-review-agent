@@ -12,6 +12,7 @@ OpenAPI：
 """
 import hmac
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -148,6 +149,24 @@ def _resolve_day(date: str) -> str:
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
 DOUYIN_APPID = os.environ.get('DOUYIN_APPID', 'tt53ec2551cda4fb7701')
 REQUIRE_AUTH = os.environ.get('REQUIRE_AUTH', '0') == '1'
+# 未登录用户的兜底限额：公开部署时按 IP 限制每日未命中缓存的提问数，防止陌生 IP 刷模型额度。
+IP_DAILY = int(os.environ.get('IP_DAILY', '30'))
+_IP_USED: dict[tuple[str, str], int] = {}
+_IP_LOCK = threading.Lock()
+
+
+def _ip_quota(request: Request):
+    if IP_DAILY <= 0:
+        return
+    host = request.client.host if request.client else 'unknown'
+    key = (accounts.today(), host)
+    with _IP_LOCK:
+        used = _IP_USED.get(key, 0)
+        if used >= IP_DAILY:
+            raise HTTPException(
+                status_code=429,
+                detail=f'今日提问次数已达上限（{IP_DAILY} 次），明天再来')
+        _IP_USED[key] = used + 1
 
 
 def _douyin_secret():
@@ -517,6 +536,8 @@ def chat(body: ChatIn, request: Request):
             raise HTTPException(
                 status_code=429,
                 detail=f'今日额度已用完（{q["limit"]} 次），明天再来或升级会员')
+    else:
+        _ip_quota(request)
 
     try:
         agent_api_key()

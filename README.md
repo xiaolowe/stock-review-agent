@@ -179,6 +179,26 @@ docker run -p 8012:8012 \
 镜像只包含代码，不包含数据；抖音云要求 MySQL 存储，迁移步骤见
 [docs/deployment-douyin-cloud.md](docs/deployment-douyin-cloud.md)（ADR 0008）。
 
+### 腾讯云部署（当前线上，80 端口）
+
+`http://<服务器地址>/` 就是聊天页，直接跑在数据管线同一台机器上：
+
+| 项 | 位置 |
+|---|---|
+| 代码 | `/opt/stock-agent`（`core`/`fetch`/`analysis`/`data` 软链到 `/opt/stock-video`） |
+| 依赖 | `/opt/stock-agent/.venv` |
+| 配置 | `/opt/stock-agent/app.env`（600，含 DeepSeek key、AppSecret、`ADMIN_TOKEN`） |
+| 服务 | `systemctl status stock-agent`（uvicorn，0.0.0.0:80，单 worker） |
+| 数据库 | `/opt/stock-agent/app.db`（SQLite；账户/缓存/用量） |
+
+同机端口：`8080` 看板（stock-web）、`8081` vibe-astock。
+
+- `daily_run.sh` 收盘后自动 rsync 代码到这里并 `systemctl restart stock-agent`，同时同步
+  `sentiment.csv`；设 `SKIP_AGENT_DEPLOY=1` 可跳过。
+- 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
+  防陌生 IP 刷模型额度；登录用户走 openid 额度。
+- 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。
+
 ## 单 Agent（DeepSeek / doubao）
 
 ```bash

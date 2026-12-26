@@ -78,3 +78,15 @@ def test_chat_suggestions():
     assert len(d['latest_day']) == 8
     assert 3 <= len(d['questions']) <= 6
     assert all(isinstance(q, str) and q for q in d['questions'])
+
+
+def test_anonymous_ip_quota(monkeypatch):
+    monkeypatch.setattr(api_module, 'IP_DAILY', 1)
+    monkeypatch.setattr(api_module, '_IP_USED', {})
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-key')
+    monkeypatch.setattr(api_module, 'agent_run', lambda *a, **k: {
+        'answer': 'ok', 'trace': [], 'usage': {}, 'fallback': False})
+
+    assert client.post('/chat', json={'message': '今天情绪怎么样'}).status_code == 200
+    r = client.post('/chat', json={'message': '今天涨停多少家'})
+    assert r.status_code == 429

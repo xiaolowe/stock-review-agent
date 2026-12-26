@@ -111,6 +111,7 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 | 2026-12-26 | 存储抽象与数据上云 | 平台迁移 | 无 | SQLite/MySQL 双后端；551 个文件 / 89.8MB 上传 1s、落地 0.5s，文件逐字节一致 | 账户/缓存/用量迁 MySQL；数据文件存 `data_files` 表并启动落地；72 条测试通过 |
 | 2026-12-26 | 小程序改为纯免费额度（移除会员/兑换码入口） | 合规 / 端侧 | 会员 + 兑换码 | 抖音登录 + 每日 10 次免费额度；无支付/会员/兑换码 | 平台要求付费只能走官方虚拟支付；兑换码仅用于网页/私域（ADR 0009） |
 | 2026-12-26 | 聊天页补齐 AI 生成标识 | 合规 / 端侧 | 无 | 每条回答标注「AI 生成 · 仅供参考」，页脚提示不构成建议 | 满足平台 AI 内容标识要求 |
+| 2026-12-26 | 腾讯云 80 端口上线 | 部署 | 原 80 端口项目改到 8081 | 首页 200；真实问答 2.2s / 6,427 tokens；未登录按 IP 30 次/日封顶 | 与数据管线同机，`core`/`fetch`/`analysis`/`data` 软链 `/opt/stock-video`；`daily_run.sh` 自动同步代码与 `sentiment.csv` 并重启 |
 
 ## 六、待办
 
@@ -145,6 +146,7 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 - [x] 模型适配层（DeepSeek / doubao）与 Dockerfile
 - [x] 存储抽象（SQLite/MySQL）与数据文件上云（datastore）
 - [x] 小程序改为纯免费额度，移除会员/兑换码入口
+- [x] 腾讯云 80 端口部署（与数据管线同机，未登录 IP 限流兜底）
 - [ ] 抖音云 MySQL 实例联调与每日触发器
 - [ ] 抖音「AI工具」内测结果与类目确认
 - [ ] 流式输出与多轮会话（依赖前端改造）
