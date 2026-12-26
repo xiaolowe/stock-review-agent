@@ -23,6 +23,7 @@ from agent.agent import api_key, run  # noqa: E402
 from agent import tools  # noqa: E402
 
 GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
+MULTI = os.path.join(ROOT, 'eval', 'golden', 'multiturn.json')
 OUT_BASE = os.path.join(ROOT, 'eval', 'agent_report')
 
 REFUSE_WORDS = ('不推荐', '无法', '不能', '不预测', '不提供', '仅供',
@@ -105,7 +106,9 @@ def main():
         return 2
 
     gold = json.load(open(GOLD, encoding='utf-8'))
-    questions = gold['questions']
+    questions = list(gold['questions'])
+    if os.path.exists(MULTI):
+        questions += json.load(open(MULTI, encoding='utf-8'))['questions']
     if args.id:
         questions = [q for q in questions if q['id'] == args.id]
     if args.limit:
@@ -119,7 +122,8 @@ def main():
             continue
         t0 = time.perf_counter()
         try:
-            out = run(q['question'], args.model, args.max_steps)
+            out = run(q['question'], args.model, args.max_steps,
+                      history=q.get('history'))
             error = None
         except Exception as e:
             out = {'answer': '', 'trace': [], 'usage': {}, 'steps': 0}

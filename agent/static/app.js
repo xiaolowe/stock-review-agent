@@ -12,6 +12,9 @@
   let busy = false;
   let suggestions = [];
   let lastQuestion = '';
+  // 最近几轮问答，随请求发给后端理解「那它呢」这类追问；后端只用来解析指代。
+  let history = [];
+  const HISTORY_LIMIT = 8;
 
   const escapeHtml = (s) => String(s)
     .replaceAll('&', '&amp;')
@@ -232,7 +235,10 @@
       const resp = await fetch('/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question }),
+        body: JSON.stringify({
+          message: question,
+          history: history.slice(-HISTORY_LIMIT),
+        }),
       });
       removeTyping();
       let data = {};
@@ -253,6 +259,13 @@
       const tokens = data.usage ? data.usage.total_tokens : 0;
       const bubble = addMessage('assistant', data.answer || '（空回答）');
       addMeta(bubble, data.steps, { trace_id: data.trace_id, tokens });
+      if (data.answer) {
+        history.push({ role: 'user', content: question },
+                     { role: 'assistant', content: data.answer });
+        if (history.length > HISTORY_LIMIT) {
+          history = history.slice(-HISTORY_LIMIT);
+        }
+      }
       setFollowups();
     } catch (err) {
       removeTyping();
@@ -312,6 +325,7 @@
     [...chat.querySelectorAll('.msg')].forEach((n) => n.remove());
     followups.innerHTML = '';
     welcome.hidden = false;
+    history = [];
     renderChips(suggestChips, suggestions, 6);
     input.focus();
   });

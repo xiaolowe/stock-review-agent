@@ -24,7 +24,7 @@ def _login(monkeypatch, openid='openid-test'):
 
 
 def _fake_agent(answer='测试回答', tokens=30):
-    def fake(question, max_steps=4):
+    def fake(question, max_steps=4, history=None):
         fake.calls += 1
         return {
             'answer': answer,

@@ -45,7 +45,7 @@ def test_chat_requires_api_key(monkeypatch, tmp_path):
 def test_chat_with_fake_agent(monkeypatch):
     monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
 
-    def fake(question, max_steps=4):
+    def fake(question, max_steps=4, history=None):
         assert question == '今天情绪怎么样'
         return {
             'answer': '测试回答',
@@ -90,3 +90,35 @@ def test_anonymous_ip_quota(monkeypatch):
     assert client.post('/chat', json={'message': '今天情绪怎么样'}).status_code == 200
     r = client.post('/chat', json={'message': '今天涨停多少家'})
     assert r.status_code == 429
+
+
+def test_chat_followup_passes_history(monkeypatch):
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
+    seen = {}
+
+    def fake(question, max_steps=4, history=None):
+        seen['question'] = question
+        seen['history'] = history
+        return {'answer': '追问回答', 'steps': 1, 'trace': [], 'usage': {},
+                'model': 'fake', 'trace_id': 't'}
+
+    monkeypatch.setattr(api_module, 'agent_run', fake)
+    history = [{'role': 'user', 'content': '机器人今天几个涨停'},
+               {'role': 'assistant', 'content': '机器人 2 家'}]
+    r = client.post('/chat', json={'message': '那它昨天呢', 'history': history})
+    assert r.status_code == 200
+    assert seen['question'] == '那它昨天呢'
+    assert seen['history'] == history
+
+
+def test_cache_key_separates_history():
+    plain = accounts.cache_key('那它呢', '20261225')
+    follow = accounts.cache_key('那它呢', '20261225',
+                                [{'role': 'user', 'content': '机器人'}])
+    assert plain != follow
+
+
+def test_chat_rejects_bad_history_role():
+    r = client.post('/chat', json={'message': '追问',
+                                   'history': [{'role': 'system', 'content': 'x'}]})
+    assert r.status_code == 422

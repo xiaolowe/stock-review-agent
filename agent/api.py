@@ -520,7 +520,7 @@ def chat_suggestions():
 
 @app.post('/chat', response_model=ChatOut, tags=['agent'])
 def chat(body: ChatIn, request: Request):
-    """单轮对话：先查缓存与额度，再调用只读工具；数字全部来自工具结果。"""
+    """单轮或追问：先查缓存与额度，再调用只读工具；数字全部来自工具结果。"""
     user = accounts.user_by_token(_token(request))
     if REQUIRE_AUTH and not user:
         raise HTTPException(status_code=401, detail='请先登录')
@@ -528,8 +528,9 @@ def chat(body: ChatIn, request: Request):
         day = tools.latest_day()
     except Exception:  # 无数据环境（CI）仍允许跑契约测试
         day = ''
+    history = [t.model_dump() for t in body.history]
 
-    cached = accounts.cache_get(body.message, day)
+    cached = accounts.cache_get(body.message, day, history)
     if cached:
         if user:
             accounts.log_usage(user['id'], body.message, 0, True, 0)
@@ -553,7 +554,8 @@ def chat(body: ChatIn, request: Request):
         raise HTTPException(status_code=503, detail=str(exc))
     started = time.perf_counter()
     try:
-        out = agent_run(body.message.strip(), max_steps=body.max_steps)
+        out = agent_run(body.message.strip(), max_steps=body.max_steps,
+                        history=history)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
@@ -565,7 +567,8 @@ def chat(body: ChatIn, request: Request):
     answer = out.get('answer') or ''
     usage = out.get('usage') or {}
     if not out.get('fallback'):
-        accounts.cache_put(body.message, day, answer, steps, usage)
+        accounts.cache_put(body.message, day, answer, steps, usage,
+                           history=history)
     accounts.log_usage(user['id'] if user else None, body.message,
                        usage.get('total_tokens', 0), False, elapsed)
     return {'answer': answer, 'steps': steps, 'usage': usage,

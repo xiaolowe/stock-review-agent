@@ -248,8 +248,16 @@ class MeOut(BaseModel):
     quota: QuotaOut
 
 
+class ChatTurn(BaseModel):
+    role: str = Field(pattern='^(user|assistant)$', description='user 或 assistant')
+    content: str = Field(min_length=1, max_length=2000, description='这一轮的内容')
+
+
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=500, description='用户问题')
+    history: list[ChatTurn] = Field(
+        default_factory=list, max_length=8,
+        description='最近几轮对话，用于理解「那它呢」这类追问')
     max_steps: int = Field(default=4, ge=1, le=8)
 
 

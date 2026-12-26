@@ -172,13 +172,18 @@ def _normalize(question):
     return re.sub(r'\s+', '', (question or '').lower())
 
 
-def cache_key(question, day):
-    raw = f'{CACHE_VERSION}|{day}|{_normalize(question)}'
+def _history_sig(history):
+    return '|'.join(f"{t.get('role')}:{_normalize(t.get('content'))[:300]}"
+                    for t in (history or []))
+
+
+def cache_key(question, day, history=None):
+    raw = f'{CACHE_VERSION}|{day}|{_normalize(question)}|{_history_sig(history)}'
     return hashlib.sha256(raw.encode('utf-8')).hexdigest()
 
 
-def cache_get(question, day):
-    key = cache_key(question, day)
+def cache_get(question, day, history=None):
+    key = cache_key(question, day, history)
     conn = connect()
     try:
         row = db.fetchone(conn, 'SELECT * FROM cache WHERE `key`=?', (key,))
@@ -192,8 +197,8 @@ def cache_get(question, day):
         conn.close()
 
 
-def cache_put(question, day, answer, steps, usage):
-    key = cache_key(question, day)
+def cache_put(question, day, answer, steps, usage, history=None):
+    key = cache_key(question, day, history)
     conn = connect()
     try:
         db.execute(

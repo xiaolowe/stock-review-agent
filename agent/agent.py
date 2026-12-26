@@ -58,14 +58,25 @@ def _finish_root(root, answer, steps, usage, ok=True):
 
 
 def run(question, model=None, max_steps=4, chat_fn=None,
-        system_prompt=None):
-    """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。"""
+        system_prompt=None, history=None):
+    """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。
+
+    history 是最近几轮 [{'role': 'user'|'assistant', 'content': ...}]，
+    只用来理解指代和省略；历史里的数字不作为答案依据。
+    """
     chat_fn = chat_fn or chat
     model = model or llm.model_name()
-    messages = [
-        {'role': 'system', 'content': system_prompt or SYSTEM_PROMPT},
-        {'role': 'user', 'content': question},
-    ]
+    system = system_prompt or SYSTEM_PROMPT
+    turns = [t for t in (history or []) if t.get('content')][-8:]
+    if turns:
+        system += ('\n\n当前是连续对话：用户可能在追问上文。先结合历史理解指代和省略'
+                   '（如「它」「这个题材」「那昨天呢」），再重新调用工具核对数字；'
+                   '历史里的数字不能直接复用。')
+    messages = [{'role': 'system', 'content': system}]
+    for turn in turns:
+        role = 'assistant' if turn.get('role') == 'assistant' else 'user'
+        messages.append({'role': role, 'content': str(turn['content'])})
+    messages.append({'role': 'user', 'content': question})
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
 

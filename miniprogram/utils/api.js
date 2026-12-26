@@ -43,8 +43,10 @@ module.exports = {
   summary(date) {
     return request('/tools/summary' + (date ? '?date=' + date : ''));
   },
-  chat(message) {
-    return request('/chat', { method: 'POST', data: { message } });
+  chat(message, history) {
+    const data = { message };
+    if (history && history.length) data.history = history.slice(-8);
+    return request('/chat', { method: 'POST', data });
   },
   login(code) {
     return request('/auth/douyin', { method: 'POST', data: { code } });
