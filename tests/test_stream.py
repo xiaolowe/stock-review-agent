@@ -66,6 +66,7 @@ def _sse_events(text):
 
 def test_chat_stream_endpoint(monkeypatch):
     monkeypatch.setattr(api_module, 'REQUIRE_AUTH', False)
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
 
     def fake_stream(question, max_steps=4, history=None):
         yield {'type': 'delta', 'text': '你好'}
