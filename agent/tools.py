@@ -237,6 +237,164 @@ _METRIC_ALIAS = {
 }
 
 
+FLOW_DIR = os.path.join(DATA, 'money_flow')
+
+
+def flow_days():
+    if not os.path.isdir(FLOW_DIR):
+        return []
+    return sorted(f[:-4] for f in os.listdir(FLOW_DIR) if f.endswith('.csv'))
+
+
+def _flow_changes(day):
+    def build():
+        out = {}
+        path = os.path.join(FLOW_DIR, f'{day}.csv')
+        with open(path, encoding='utf-8-sig') as f:
+            for row in csv.DictReader(f):
+                code = (row.get('代码') or '').strip()
+                try:
+                    out[code] = float(row.get('涨跌幅'))
+                except (TypeError, ValueError):
+                    continue
+        return out
+    return _cached(('flow', day), build)
+
+
+def premium(day='', theme='', top=3):
+    """涨停次日表现：涨跌幅均值、上涨占比、继续涨停（晋级）与最好/最差个股。"""
+    days = flow_days()
+    if not str(day or '').strip():
+        usable = [d for d in available_days()
+                  if any(f > d for f in days)]
+        if not usable:
+            raise ValueError('还没有可用于计算次日表现的交易日')
+        day = usable[-1]
+    else:
+        day = _day(day)
+    nxt = next((d for d in days if d > day), '')
+    if not nxt:
+        raise ValueError(f'{day} 之后还没有下一交易日的资金流数据')
+    rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+    query = str(theme or '').strip()
+    matched = ''
+    if query:
+        matched = _match_theme(
+            query, {(r.get('主题材') or '').strip() for r in rows}) or ''
+        if not matched:
+            raise ValueError(f'{day} 没有题材「{query}」的涨停股')
+        rows = [r for r in rows if (r.get('主题材') or '').strip() == matched]
+    if not rows:
+        raise ValueError(f'{day} 没有可统计的涨停股')
+
+    changes = _flow_changes(nxt)
+    try:
+        again_codes = {r['代码'] for r in day_rows(nxt)}
+    except Exception:  # 次日没有快照，只是无法判断晋级
+        again_codes = set()
+
+    items = []
+    for r in rows:
+        code = r['代码']
+        items.append({'code': code, 'name': r['名称'],
+                      'theme': (r.get('主题材') or '').strip(),
+                      'boards': _boards(r.get('涨停高度')),
+                      'change': changes.get(code),
+                      'again': code in again_codes})
+    valued = [x for x in items if x['change'] is not None]
+    vals = [x['change'] for x in valued]
+    up = sum(1 for v in vals if v > 0)
+    again = sum(1 for x in items if x['again'])
+    ordered = sorted(valued, key=lambda x: x['change'])
+    return {
+        'date': day, 'next_date': nxt, 'theme': matched,
+        'n': len(items), 'covered': len(valued),
+        'avg_change': round(mean(vals), 2) if vals else None,
+        'median_change': round(median(vals), 2) if vals else None,
+        'up': up, 'down': sum(1 for v in vals if v < 0),
+        'up_ratio': round(up / len(vals) * 100, 1) if vals else None,
+        'again': again,
+        'again_ratio': round(again / len(items) * 100, 1),
+        'best': ordered[-top:][::-1],
+        'worst': ordered[:top],
+    }
+
+
+def resolve_stock(query):
+    """按代码或名称定位涨停过的股票；重名或找不到时抛出可读的错误。"""
+    q = str(query or '').strip()
+    if not q:
+        raise ValueError('代码或名称不能为空')
+    names = {}
+    for r in _rows():
+        names[r['代码']] = r.get('名称') or r['代码']
+    if len(q) == 6 and q.isdigit():
+        if q not in names:
+            raise ValueError(f'没有代码 {q} 的涨停记录')
+        return q, names[q]
+    exact = [c for c, n in names.items() if n == q]
+    if exact:
+        return exact[0], q
+    part = {n: c for c, n in names.items() if q in n}
+    if len(part) == 1:
+        name, code = next(iter(part.items()))
+        return code, name
+    if not part:
+        raise ValueError(f'没有找到「{q}」的涨停记录')
+    sample = '、'.join(sorted(part)[:5])
+    raise ValueError(f'「{q}」匹配到多只股票：{sample}，请给出 6 位代码')
+
+
+def stock_profile(query, n=10):
+    """个股涨停档案：历史涨停次数、最高板、所属题材、最近几次涨停与次日表现。"""
+    code, name = resolve_stock(query)
+    n = max(1, min(int(n or 10), 30))
+
+    def build():
+        rows = sorted((r for r in _rows() if r['代码'] == code),
+                      key=lambda r: r['日期'])
+        days = flow_days()
+        changes, agains = {}, {}
+        items = []
+        for row in rows[-n:]:
+            day = row['日期']
+            nxt = next((d for d in days if d > day), '')
+            change, again = None, False
+            if nxt:
+                if nxt not in changes:
+                    changes[nxt] = _flow_changes(nxt)
+                    try:
+                        agains[nxt] = {x['代码'] for x in day_rows(nxt)}
+                    except Exception:  # 次日没有快照
+                        agains[nxt] = set()
+                change = changes[nxt].get(code)
+                again = code in agains[nxt]
+            items.append({
+                'date': day,
+                'boards': _boards(row.get('涨停高度')),
+                'streak': row.get('涨停高度') or '',
+                'theme': (row.get('主题材') or '').strip(),
+                'seal_time': row.get('封板时间') or '',
+                'seal_amount': int(float(row.get('封单金额') or 0)),
+                'next_change': change,
+                'next_again': again,
+            })
+        vals = [x['next_change'] for x in items if x['next_change'] is not None]
+        return {
+            'code': code, 'name': name,
+            'limit_up_count': len(rows),
+            'max_boards': max(_boards(r.get('涨停高度')) for r in rows),
+            'themes': sorted({(r.get('主题材') or '').strip()
+                              for r in rows if (r.get('主题材') or '').strip()}),
+            'last_date': rows[-1]['日期'],
+            'recent': items[::-1],
+            'next_avg_change': round(mean(vals), 2) if vals else None,
+            'next_up_ratio': (round(sum(1 for v in vals if v > 0)
+                                    / len(vals) * 100, 1) if vals else None),
+        }
+    return _cached(('stock', code, n), build)
+
+
 def metric_name(value=''):
     key = str(value or 'sentiment').strip().lower()
     if key not in _METRIC_ALIAS:

@@ -16,6 +16,12 @@ def build(day=''):
         questions.append(f'{human} 涨停最多的题材是哪个？')
     if lv.get('levels'):
         questions.append(f'{human} 连板天梯最高几板，是谁？')
+    try:
+        pm = tools.premium()
+        prev = f'{pm["date"][:4]}-{pm["date"][4:6]}-{pm["date"][6:]}'
+        questions.append(f'{prev} 涨停的股票，第二天整体表现怎么样？')
+    except Exception:  # 数据不足时不建议这类问题
+        pass
     questions += [
         '最近 5 个交易日的情绪趋势如何？',
         '这两个月最冷的 5 天是哪几天？',

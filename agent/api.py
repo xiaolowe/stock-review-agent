@@ -48,6 +48,7 @@ from .schemas import (
     MeOut,
     MembersOut,
     PersistenceOut,
+    PremiumOut,
     RankingDiffOut,
     RankingOut,
     RedeemIn,
@@ -57,6 +58,7 @@ from .schemas import (
     SentimentOut,
     SeriesOut,
     StatsOut,
+    StockProfileOut,
     SuggestionsOut,
     SummaryOut,
     ThemeSeriesOut,
@@ -407,6 +409,35 @@ def get_screen(
 ):
     """按板数和封单金额筛选当日涨停股。"""
     return tools.screen(_resolve_day(date), boards_min, seal_amount_min, theme)
+
+
+@app.get('/tools/premium', response_model=PremiumOut,
+         operation_id='get_premium', tags=['tools'])
+def get_premium(
+    date: DateQuery = '',
+    theme: Annotated[str, Query(description='可选，限定题材')] = '',
+    top: Annotated[int, Query(ge=1, le=5,
+                              description='最好/最差各返回几只')] = 3,
+):
+    """涨停次日表现：次日涨跌幅、上涨占比、晋级率。"""
+    try:
+        return tools.premium(_resolve_day(date) if date else '', theme, top)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/stock_profile', response_model=StockProfileOut,
+         operation_id='get_stock_profile', tags=['tools'])
+def get_stock_profile(
+    query: Annotated[str, Query(min_length=1, description='6 位代码或股票名称')],
+    n: Annotated[int, Query(ge=1, le=30,
+                            description='返回最近几次涨停')] = 10,
+):
+    """个股涨停档案：涨停次数、最高板、最近涨停与次日表现。"""
+    try:
+        return tools.stock_profile(query, n)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @app.get('/tools/ranking_diff', response_model=RankingDiffOut,

@@ -62,19 +62,24 @@ OP_WORDS = {
 
 
 def present(v, answer):
-    s = fmt_value(v)
     plain = answer.replace(' ', '').replace('\u3000', '')
-    key = s.replace(' ', '')
     # 工具参数里的比较符，回答里通常写成「低于/高于」，不能要求出现字面符号
     if isinstance(v, str) and v.strip() in OP_WORDS:
         return any(w in answer or w.replace(' ', '') in plain
                    for w in OP_WORDS[v.strip()])
-    if key in plain:
+    # 浮点数回答可能写 1 位或 2 位小数：-3.1 与 -3.08 都算命中
+    keys = [fmt_value(v)]
+    if isinstance(v, float):
+        keys.append(f'{v:.2f}'.rstrip('0').rstrip('.'))
+    keys = [k.replace(' ', '') for k in keys if k]
+    if any(k in plain for k in keys):
         return True
     # 题材名分隔符差异：电力 / 电网 vs 电力、电网
     seps = str.maketrans({c: '' for c in '/／、·|'})
-    if key.translate(seps) and key.translate(seps) in plain.translate(seps):
+    if any(k.translate(seps) and k.translate(seps) in plain.translate(seps)
+           for k in keys):
         return True
+    key = keys[0]
     m = re.fullmatch(r'(\d+)天(\d+)板', key)
     if m and f'{m.group(2)}板' in plain:
         return True

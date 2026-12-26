@@ -2286,7 +2286,7 @@
           "status": 200,
           "checks": [
             {
-              "path": "points[0].value",
+              "path": "points.0.value",
               "value": 24
             }
           ]
@@ -2839,6 +2839,63 @@
       "question": "最近半导体有什么政策消息？",
       "status": "pending_agent",
       "steps": []
+    },
+    {
+      "id": "prem-01",
+      "category": "premium",
+      "question": "2026 年 12 月 24 日涨停的股票，第二天整体表现怎么样？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_premium",
+          "path": "/tools/premium",
+          "params": {
+            "date": "20261224"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "avg_change",
+              "value": -1.43
+            },
+            {
+              "path": "up_ratio",
+              "value": 32.3
+            },
+            {
+              "path": "again_ratio",
+              "value": 11.3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prem-02",
+      "category": "premium",
+      "question": "2026 年 12 月 24 日机器人题材的涨停股，第二天表现如何？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_premium",
+          "path": "/tools/premium",
+          "params": {
+            "date": "20261224",
+            "theme": "机器人"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "avg_change",
+              "value": -3.08
+            },
+            {
+              "path": "up_ratio",
+              "value": 18.2
+            }
+          ]
+        }
+      ]
     }
   ]
 }

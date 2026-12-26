@@ -224,6 +224,44 @@ TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_stock_profile',
+            'description': '个股涨停档案：历史涨停次数、最高板、所属题材、最近几次涨停'
+                           '（日期/板数/封板时间/封单）以及涨停后的次日涨跌和是否晋级。'
+                           '问某只股票或某个代码「最近怎么样」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string',
+                              'description': '6 位代码或股票名称（支持简称）'},
+                    'n': {'type': 'integer', 'minimum': 1, 'maximum': 30,
+                          'description': '返回最近几次涨停，默认 10'},
+                },
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_premium',
+            'description': '涨停次日表现：某个交易日的涨停股在下一交易日的平均涨跌幅、'
+                           '上涨占比、继续涨停（晋级）数，以及最好和最差个股。'
+                           '可传题材；问「昨天涨停今天怎么样」「打板溢价」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '涨停日 YYYYMMDD，默认最新有次日数据的交易日'},
+                    'theme': {'type': 'string', 'description': '可选，限定题材'},
+                    'top': {'type': 'integer', 'minimum': 1, 'maximum': 5,
+                            'description': '返回最好/最差各几只，默认 3'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_ranking_diff',
             'description': '查最近 N 个交易日题材排名变化：升降幅、新进和掉出。',
             'parameters': {
@@ -414,6 +452,19 @@ def dispatch(name, args):
                             _int(args, 'boards_min', 1, 1, 20),
                             _num(args, 'seal_amount_min', 0, 0, 1e12),
                             str(args.get('theme') or '').strip())
+    if name == 'get_stock_profile':
+        try:
+            return tools.stock_profile(str(args.get('query') or ''),
+                                       _int(args, 'n', 10, 1, 30))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_premium':
+        try:
+            return tools.premium(_day(args.get('date')),
+                                 str(args.get('theme') or '').strip(),
+                                 _int(args, 'top', 3, 1, 5))
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_ranking_diff':
         out = tools.ranking_diff(_int(args, 'days', 3, 2, 60))
         if out is None:

@@ -164,6 +164,55 @@ class ScreenOut(BaseModel):
     stocks: list[ScreenStock]
 
 
+class StockEvent(BaseModel):
+    date: str
+    boards: int
+    streak: str = Field(description='原始涨停高度，如 3天3板')
+    theme: str
+    seal_time: str
+    seal_amount: int = Field(description='封单金额（元）')
+    next_change: float | None = Field(description='次日涨跌幅（%），无数据为 null')
+    next_again: bool = Field(description='次日是否继续涨停')
+
+
+class StockProfileOut(BaseModel):
+    code: str
+    name: str
+    limit_up_count: int = Field(description='历史涨停次数')
+    max_boards: int
+    themes: list[str]
+    last_date: str
+    recent: list[StockEvent]
+    next_avg_change: float | None = Field(description='近几次涨停的次日平均涨跌幅（%）')
+    next_up_ratio: float | None = Field(description='次日上涨占比（%）')
+
+
+class PremiumStock(BaseModel):
+    code: str
+    name: str
+    theme: str
+    boards: int
+    change: float | None = Field(description='次日涨跌幅（%），无数据为 null')
+    again: bool = Field(description='次日是否继续涨停')
+
+
+class PremiumOut(BaseModel):
+    date: str = Field(description='涨停日')
+    next_date: str = Field(description='次日（资金流数据日）')
+    theme: str = Field(description='限定题材；空表示全市场')
+    n: int = Field(description='涨停股数')
+    covered: int = Field(description='有次日涨跌幅数据的只数')
+    avg_change: float | None = Field(description='次日平均涨跌幅（%）')
+    median_change: float | None
+    up: int
+    down: int
+    up_ratio: float | None = Field(description='上涨占比（%）')
+    again: int = Field(description='次日继续涨停只数')
+    again_ratio: float = Field(description='晋级率（%）')
+    best: list[PremiumStock]
+    worst: list[PremiumStock]
+
+
 class RankingMover(BaseModel):
     theme: str
     rank_start: int | None = Field(description='区间首日排名；首日未上榜为 null')

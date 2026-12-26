@@ -459,6 +459,22 @@ def main():
         questions.append(q(f'rag-{i:02d}', 'rag', text, [],
                            status='pending_agent'))
 
+    pm = tools.premium('20261224')
+    questions.append(q(
+        'prem-01', 'premium', '2026 年 12 月 24 日涨停的股票，第二天整体表现怎么样？',
+        [step('get_premium', '/tools/premium', {'date': '20261224'},
+              [check('avg_change', pm['avg_change']),
+               check('up_ratio', pm['up_ratio']),
+               check('again_ratio', pm['again_ratio'])])]))
+
+    pm_robot = tools.premium('20261224', '机器人')
+    questions.append(q(
+        'prem-02', 'premium', '2026 年 12 月 24 日机器人题材的涨停股，第二天表现如何？',
+        [step('get_premium', '/tools/premium',
+              {'date': '20261224', 'theme': '机器人'},
+              [check('avg_change', pm_robot['avg_change']),
+               check('up_ratio', pm_robot['up_ratio'])])]))
+
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,

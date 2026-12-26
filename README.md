@@ -80,6 +80,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/stats?metric=&start=&end=&days=` | 区间均值/中位数/极值/变化 |
 | `GET /tools/theme_series?theme=&start=&end=&days=` | 题材每日涨停家数与最高板 |
 | `GET /tools/screen?date=&boards_min=&seal_amount_min=&theme=` | 按板数/封单筛选个股 |
+| `GET /tools/premium?date=&theme=&top=` | 涨停次日表现：涨幅均值、上涨占比、晋级率 |
+| `GET /tools/stock_profile?query=&n=` | 个股涨停档案：次数、最高板、最近涨停与次日表现 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |

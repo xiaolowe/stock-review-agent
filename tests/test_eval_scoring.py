@@ -28,3 +28,11 @@ def test_present_accepts_chinese_comparison_words():
     assert present('<', '连续 1 天 < 20')
     assert not present('<', '情绪温度高于 20 分')
     assert present('>=', '不低于 10 家')
+
+
+def test_present_accepts_one_or_two_decimals():
+    from eval.run_agent import present
+    assert present(-3.08, '平均涨跌幅 -3.08%')
+    assert present(-3.08, '平均涨跌幅 -3.1%')
+    assert present(32.3, '上涨占比 32.3%')
+    assert not present(-3.08, '平均涨跌幅 -2.9%')
