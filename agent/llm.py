@@ -6,6 +6,7 @@
     DeepSeek: DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL
     doubao:   DOUBAO_BASE_URL / DOUBAO_API_KEY / DOUBAO_MODEL
 """
+import json
 import os
 from pathlib import Path
 
@@ -101,6 +102,45 @@ def chat(messages, tools, model=None):
     if r.status_code >= 400:
         raise RuntimeError(f'{label} {r.status_code}: {r.text[:300]}')
     return r.json()
+
+
+def chat_stream(messages, tools, model=None):
+    """流式对话：逐块产出 OpenAI 兼容格式的 chunk（dict）。
+
+    调用方负责拼接 content 和 tool_calls；这里只做传输和错误归一。
+    """
+    cfg = config()
+    payload = {'model': model_name(model), 'messages': messages,
+               'temperature': 0, 'stream': True,
+               'stream_options': {'include_usage': True}}
+    if tools:
+        payload['tools'] = tools
+        payload['tool_choice'] = 'auto'
+    label = 'doubao' if cfg['provider'] == 'doubao' else 'DeepSeek'
+    url = f"{cfg['base']}/chat/completions"
+    headers = {'Authorization': f"Bearer {cfg['key']}",
+               'Content-Type': 'application/json'}
+    try:
+        with httpx.stream('POST', url, json=payload, headers=headers,
+                          timeout=120) as r:
+            if r.status_code >= 400:
+                r.read()
+                raise RuntimeError(f'{label} {r.status_code}: {r.text[:300]}')
+            for line in r.iter_lines():
+                if not line:
+                    continue
+                if line.startswith('data:'):
+                    data = line[5:].strip()
+                else:
+                    continue
+                if data == '[DONE]':
+                    break
+                try:
+                    yield json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+    except httpx.HTTPError as e:
+        raise RuntimeError(f'{label} 请求失败：{e}') from e
 
 
 def list_models():

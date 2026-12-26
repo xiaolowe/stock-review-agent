@@ -57,15 +57,7 @@ def _finish_root(root, answer, steps, usage, ok=True):
                            '' if ok else answer))
 
 
-def run(question, model=None, max_steps=4, chat_fn=None,
-        system_prompt=None, history=None):
-    """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。
-
-    history 是最近几轮 [{'role': 'user'|'assistant', 'content': ...}]，
-    只用来理解指代和省略；历史里的数字不作为答案依据。
-    """
-    chat_fn = chat_fn or chat
-    model = model or llm.model_name()
+def build_messages(question, system_prompt=None, history=None):
     system = system_prompt or SYSTEM_PROMPT
     turns = [t for t in (history or []) if t.get('content')][-8:]
     if turns:
@@ -77,6 +69,19 @@ def run(question, model=None, max_steps=4, chat_fn=None,
         role = 'assistant' if turn.get('role') == 'assistant' else 'user'
         messages.append({'role': role, 'content': str(turn['content'])})
     messages.append({'role': 'user', 'content': question})
+    return messages
+
+
+def run(question, model=None, max_steps=4, chat_fn=None,
+        system_prompt=None, history=None):
+    """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。
+
+    history 是最近几轮 [{'role': 'user'|'assistant', 'content': ...}]，
+    只用来理解指代和省略；历史里的数字不作为答案依据。
+    """
+    chat_fn = chat_fn or chat
+    model = model or llm.model_name()
+    messages = build_messages(question, system_prompt, history)
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
 
@@ -194,6 +199,135 @@ def run(question, model=None, max_steps=4, chat_fn=None,
         return {'answer': answer, 'trace': trace, 'usage': usage,
                 'steps': max_steps + 1, 'model': model,
                 'fallback': True, 'trace_id': trace_id()}
+
+
+def _tool_call_message(calls):
+    return {'role': 'assistant', 'content': None,
+            'tool_calls': [
+                {'id': slot['id'] or f'call_{idx}', 'type': 'function',
+                 'function': {'name': slot['name'],
+                              'arguments': slot['arguments'] or '{}'}}
+                for idx, slot in sorted(calls.items())]}
+
+
+def run_stream(question, model=None, max_steps=4, history=None,
+               stream_fn=None, system_prompt=None):
+    """流式问答：逐步产出事件 dict。
+
+    {'type': 'delta', 'text': ...}                      —— 回答片段
+    {'type': 'step', 'tool': ..., 'ok': ..., ...}       —— 工具调用结果
+    {'type': 'done', 'answer': ..., 'trace': ..., ...}  —— 最终结果（字段同 run()）
+    """
+    stream_fn = stream_fn or llm.chat_stream
+    model = model or llm.model_name()
+    messages = build_messages(question, system_prompt, history)
+    trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
+                        'total_tokens': 0}
+    state = {}
+
+    def consume(msgs, tools, step):
+        content, calls = [], {}
+        with span('llm.chat', **{'llm.model': model, 'llm.step': step}) as llm_span:
+            t0 = time.perf_counter()
+            for chunk in stream_fn(msgs, tools, model):
+                for k in usage:
+                    usage[k] += int((chunk.get('usage') or {}).get(k) or 0)
+                for choice in chunk.get('choices') or []:
+                    delta = choice.get('delta') or {}
+                    text = delta.get('content')
+                    if text:
+                        content.append(text)
+                        yield ('delta', text)
+                    for tc in delta.get('tool_calls') or []:
+                        idx = tc.get('index', 0)
+                        slot = calls.setdefault(
+                            idx, {'id': '', 'name': '', 'arguments': ''})
+                        if tc.get('id'):
+                            slot['id'] = tc['id']
+                        fn = tc.get('function') or {}
+                        if fn.get('name'):
+                            slot['name'] += fn['name']
+                        if fn.get('arguments'):
+                            slot['arguments'] += fn['arguments']
+            llm_span.set_attribute(
+                'llm.latency_ms', round((time.perf_counter() - t0) * 1000, 1))
+            llm_span.set_attribute('llm.total_tokens', usage['total_tokens'])
+            llm_span.set_attribute('llm.tool_calls', len(calls))
+        state['content'] = ''.join(content)
+        state['calls'] = calls
+
+    with span('agent.run', **{'agent.question': question, 'agent.model': model,
+                              'agent.max_steps': max_steps,
+                              'agent.stream': True}) as root:
+        for step in range(1, max_steps + 1):
+            for kind, text in consume(messages, TOOLS, step):
+                if kind == 'delta':
+                    yield {'type': 'delta', 'text': text}
+            content, calls = state['content'], state['calls']
+            if not calls:
+                answer = content or ''
+                _finish_root(root, answer, step, usage)
+                yield {'type': 'done', 'answer': answer, 'trace': trace,
+                       'usage': usage, 'steps': step, 'model': model,
+                       'fallback': False, 'trace_id': trace_id()}
+                return
+
+            messages.append(_tool_call_message(calls))
+            for idx in sorted(calls):
+                call = calls[idx]
+                name = call['name'] or ''
+                raw = call['arguments'] or '{}'
+                t0 = time.perf_counter()
+                with span(f'tool.{name or "unknown"}',
+                          **{'tool.name': name, 'tool.step': step,
+                             'tool.arguments': raw}) as tool_span:
+                    try:
+                        args = json.loads(raw) if isinstance(raw, str) else raw
+                        result = dispatch(name, args)
+                        ok, error = True, None
+                    except (json.JSONDecodeError, ToolError) as e:
+                        args, result, ok = raw, None, False
+                        error = f'{type(e).__name__}: {e}'
+                    except Exception as e:  # noqa: BLE001
+                        args, result, ok = raw, None, False
+                        error = f'{type(e).__name__}: {e}'
+                    elapsed = round((time.perf_counter() - t0) * 1000, 1)
+                    payload = (tool_result_content(result) if ok
+                               else tool_result_content({'error': error}))
+                    tool_span.set_attribute('tool.ok', ok)
+                    tool_span.set_attribute('tool.latency_ms', elapsed)
+                    tool_span.set_attribute(
+                        'tool.result_bytes', len(payload.encode('utf-8')))
+                    if error:
+                        tool_span.set_attribute('tool.error', error)
+                    tool_span.set_status(Status(
+                        StatusCode.OK if ok else StatusCode.ERROR, error or ''))
+                trace.append({'step': step, 'tool': name, 'args': args,
+                              'ok': ok, 'error': error, 'latency_ms': elapsed,
+                              'result': result})
+                messages.append({'role': 'tool',
+                                 'tool_call_id': call['id'] or f'call_{idx}',
+                                 'content': payload})
+                yield {'type': 'step', 'step': step, 'tool': name, 'ok': ok,
+                       'latency_ms': elapsed, 'error': error}
+
+        messages.append({
+            'role': 'user',
+            'content': ('已达到工具调用上限。请只基于上面已经返回的工具结果'
+                        '直接回答；数据不足就说明缺什么，不要再调用工具。'),
+        })
+        for kind, text in consume(messages, [], max_steps + 1):
+            if kind == 'delta':
+                yield {'type': 'delta', 'text': text}
+        answer = (state['content'] or '').strip()
+        ok = bool(answer)
+        if not ok:
+            answer = FALLBACK_EMPTY
+        root.set_attribute('agent.fallback', True)
+        _finish_root(root, answer, max_steps + 1, usage, ok=ok)
+        yield {'type': 'done', 'answer': answer, 'trace': trace,
+               'usage': usage, 'steps': max_steps + 1, 'model': model,
+               'fallback': True, 'trace_id': trace_id()}
 
 
 def main():

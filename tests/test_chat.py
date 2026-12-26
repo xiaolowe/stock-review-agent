@@ -122,3 +122,23 @@ def test_chat_rejects_bad_history_role():
     r = client.post('/chat', json={'message': '追问',
                                    'history': [{'role': 'system', 'content': 'x'}]})
     assert r.status_code == 422
+
+
+def test_chat_returns_chart_for_series(monkeypatch):
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
+
+    def fake(question, max_steps=4, history=None):
+        return {'answer': '走势见上图', 'steps': 1,
+                'trace': [{'step': 1, 'tool': 'get_series', 'ok': True,
+                           'latency_ms': 3.0,
+                           'result': {'name': '情绪温度', 'unit': '分',
+                                      'points': [{'date': '20261224', 'value': 56.6},
+                                                 {'date': '20261225', 'value': 9.0}]}}],
+                'usage': {}, 'model': 'fake', 'trace_id': 't'}
+
+    monkeypatch.setattr(api_module, 'agent_run', fake)
+    r = client.post('/chat', json={'message': '情绪走势图'})
+    assert r.status_code == 200
+    chart = r.json()['chart']
+    assert chart['type'] == 'line'
+    assert chart['labels'] == ['12-24', '12-25']

@@ -166,7 +166,10 @@
     avatar.textContent = role === 'user' ? '我' : '复';
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    bubble.innerHTML = role === 'assistant' ? renderMarkdown(text) : format(text);
+    const md = document.createElement('div');
+    md.className = 'md';
+    if (text) md.innerHTML = role === 'assistant' ? renderMarkdown(text) : format(text);
+    bubble.appendChild(md);
     msg.appendChild(avatar);
     msg.appendChild(bubble);
     chat.appendChild(msg);
@@ -206,18 +209,128 @@
     if (meta.childElementCount) bubble.appendChild(meta);
   }
 
-  function addTyping() {
-    const msg = document.createElement('div');
-    msg.className = 'msg assistant';
-    msg.id = 'typing';
-    msg.innerHTML = `<div class="avatar">复</div>
-      <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>`;
-    chat.appendChild(msg);
-    scrollToBottom();
+  async function requestOnce(question) {
+    const resp = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: question,
+        history: history.slice(-HISTORY_LIMIT),
+      }),
+    });
+    let data = {};
+    try { data = await resp.json(); } catch (_) { /* ignore */ }
+    if (!resp.ok) {
+      const err = new Error(data.detail || `请求失败（HTTP ${resp.status}）`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
   }
 
-  function removeTyping() {
-    document.getElementById('typing')?.remove();
+  // 读 SSE：delta 增量、step 工具进度、done 最终结果、error 错误
+  async function streamChat(question, onDelta, onStep) {
+    const resp = await fetch('/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: question,
+        history: history.slice(-HISTORY_LIMIT),
+      }),
+    });
+    if (!resp.ok || !resp.body) return null;  // 老服务/代理不支持流式，退回一次性接口
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let done = null;
+    let error = null;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += decoder.decode(chunk.value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf('\n\n')) >= 0) {
+        const raw = buf.slice(0, cut);
+        buf = buf.slice(cut + 2);
+        const line = raw.split('\n').find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        let ev;
+        try { ev = JSON.parse(line.slice(6)); } catch (_) { continue; }
+        if (ev.type === 'delta') onDelta(ev.text);
+        else if (ev.type === 'step') onStep(ev);
+        else if (ev.type === 'done') done = ev;
+        else if (ev.type === 'error') error = ev.detail || '请求失败';
+      }
+    }
+    if (error) throw new Error(error);
+    return done;
+  }
+
+  function renderChart(spec) {
+    if (!spec || !Array.isArray(spec.values) || spec.values.length < 2) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'chart';
+    const w = 560;
+    const unit = escapeHtml(spec.unit || '');
+    const max = Math.max(...spec.values);
+    const min = Math.min(...spec.values, 0);
+    if (spec.type === 'bar') {
+      const rowH = 22;
+      const h = spec.values.length * rowH + 6;
+      const labelW = 120;
+      const barW = w - labelW - 56;
+      let rows = '';
+      spec.values.forEach((v, i) => {
+        const y = i * rowH + 3;
+        const len = max > 0 ? Math.max(2, (v / max) * barW) : 2;
+        rows += `<text x="0" y="${y + 15}" class="chart-label">${escapeHtml(spec.labels[i])}</text>`
+          + `<rect x="${labelW}" y="${y + 3}" width="${len.toFixed(1)}" height="14" rx="3" class="chart-bar"></rect>`
+          + `<text x="${(labelW + len + 6).toFixed(1)}" y="${y + 15}" class="chart-value">${v}${unit}</text>`;
+      });
+      wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img">${rows}</svg>`;
+      return wrap;
+    }
+    const h = 150;
+    const padL = 34;
+    const padR = 10;
+    const padT = 12;
+    const padB = 24;
+    const span = (max - min) || 1;
+    const pts = spec.values.map((v, i) => {
+      const x = padL + (i * (w - padL - padR)) / (spec.values.length - 1);
+      const y = padT + (1 - (v - min) / span) * (h - padT - padB);
+      return [x, y, v];
+    });
+    const line = pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
+    const dots = pts.map((q) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.5" class="chart-dot"><title>${q[2]}${unit}</title></circle>`).join('');
+    const first = spec.labels[0];
+    const last = spec.labels[spec.labels.length - 1];
+    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img">`
+      + `<text x="0" y="${padT + 4}" class="chart-value">${max}</text>`
+      + `<text x="0" y="${h - padB}" class="chart-value">${min}</text>`
+      + `<polyline points="${line}" class="chart-line"></polyline>${dots}`
+      + `<text x="${padL}" y="${h - 6}" class="chart-label">${escapeHtml(first)}</text>`
+      + `<text x="${w - padR}" y="${h - 6}" class="chart-label" text-anchor="end">${escapeHtml(last)}</text>`
+      + '</svg>';
+    return wrap;
+  }
+
+  function finish(bubble, data, question) {
+    const md = bubble.querySelector('.md');
+    md.innerHTML = renderMarkdown(data.answer || '（空回答）');
+    [...bubble.querySelectorAll('.meta')].forEach((n) => n.remove());
+    const tokens = data.usage ? data.usage.total_tokens : 0;
+    addMeta(bubble, data.steps, { trace_id: data.trace_id, tokens });
+    const chartNode = renderChart(data.chart);
+    const meta = bubble.querySelector('.meta');
+    if (chartNode && meta) bubble.insertBefore(chartNode, meta);
+    else if (chartNode) bubble.appendChild(chartNode);
+    if (data.answer) {
+      history.push({ role: 'user', content: question },
+                   { role: 'assistant', content: data.answer });
+      if (history.length > HISTORY_LIMIT) history = history.slice(-HISTORY_LIMIT);
+    }
+    setFollowups();
   }
 
   async function send(text) {
@@ -230,46 +343,41 @@
     followups.innerHTML = '';
     addMessage('user', question);
     setBusy(true);
-    addTyping();
+    const bubble = addMessage('assistant', '');
+    const md = bubble.querySelector('.md');
+    md.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    let answer = '';
+    let liveMeta = null;
     try {
-      const resp = await fetch('/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: question,
-          history: history.slice(-HISTORY_LIMIT),
-        }),
-      });
-      removeTyping();
-      let data = {};
-      try { data = await resp.json(); } catch (_) { /* ignore */ }
-      if (!resp.ok) {
-        const detail = data.detail || `请求失败（HTTP ${resp.status}）`;
-        const bubble = addMessage('assistant', detail);
-        bubble.parentElement.classList.add('error');
-        if (resp.status === 503) {
-          addMeta(bubble, [], {});
-          const hint = document.createElement('div');
-          hint.className = 'meta';
-          hint.textContent = '配置 DEEPSEEK_API_KEY 后即可对话。';
-          bubble.appendChild(hint);
-        }
-        return;
+      const result = await streamChat(
+        question,
+        (piece) => {
+          if (!answer) md.innerHTML = '';
+          answer += piece;
+          md.innerHTML = renderMarkdown(answer);
+          scrollToBottom();
+        },
+        (step) => {
+          if (!liveMeta) {
+            liveMeta = document.createElement('div');
+            liveMeta.className = 'meta';
+            bubble.appendChild(liveMeta);
+          }
+          const tag = document.createElement('span');
+          tag.className = `tool ${step.ok ? 'ok' : 'bad'}`;
+          tag.textContent = `${step.tool} ${step.ok ? '✓' : '✗'}`;
+          liveMeta.appendChild(tag);
+        },
+      );
+      if (result) {
+        finish(bubble, result, question);
+      } else {
+        finish(bubble, await requestOnce(question), question);
       }
-      const tokens = data.usage ? data.usage.total_tokens : 0;
-      const bubble = addMessage('assistant', data.answer || '（空回答）');
-      addMeta(bubble, data.steps, { trace_id: data.trace_id, tokens });
-      if (data.answer) {
-        history.push({ role: 'user', content: question },
-                     { role: 'assistant', content: data.answer });
-        if (history.length > HISTORY_LIMIT) {
-          history = history.slice(-HISTORY_LIMIT);
-        }
-      }
-      setFollowups();
     } catch (err) {
-      removeTyping();
-      addMessage('assistant', `连接失败：${err.message}`);
+      const hint = err.status === 503 ? '\n\n（服务端未配置模型 key）' : '';
+      md.innerHTML = renderMarkdown(`请求失败：${err.message}${hint}`);
+      bubble.parentElement.classList.add('error');
     } finally {
       setBusy(false);
       scrollToBottom();

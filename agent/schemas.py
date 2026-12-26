@@ -269,6 +269,14 @@ class ChatStep(BaseModel):
     error: str | None = None
 
 
+class ChartData(BaseModel):
+    type: str = Field(description='line 或 bar')
+    title: str
+    labels: list[str]
+    values: list[float]
+    unit: str = ''
+
+
 class ChatOut(BaseModel):
     answer: str
     steps: list[ChatStep]
@@ -278,6 +286,7 @@ class ChatOut(BaseModel):
     fallback: bool = False
     cached: bool = False
     quota: QuotaOut | None = None
+    chart: ChartData | None = None
 
 
 class AdminCodesIn(BaseModel):

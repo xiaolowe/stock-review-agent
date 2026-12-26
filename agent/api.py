@@ -11,6 +11,7 @@ OpenAPI：
 边界：所有端点只读本地快照，不联网、不修改数据、不涉及交易。
 """
 import hmac
+import json
 import os
 import threading
 import time
@@ -21,12 +22,14 @@ from typing import Annotated
 import httpx
 from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import (FileResponse, JSONResponse,
+                               StreamingResponse)
 from opentelemetry.trace import Status, StatusCode
 
-from . import accounts, suggestions, tools
+from . import accounts, chart, suggestions, tools
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
+from .agent import run_stream as agent_run_stream
 from .tracing import span, trace_id
 from .schemas import (
     AdminCodeListOut,
@@ -512,6 +515,96 @@ def admin_usage(request: Request, day: str = ''):
             'cache_hits': sum(int(r['cached'] or 0) for r in rows)}
 
 
+def _sse(event):
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@app.post('/chat/stream', tags=['agent'])
+def chat_stream(body: ChatIn, request: Request):
+    """流式对话（SSE）：先推进度和片段，最后一条 done 带完整结果与图表。"""
+    user = accounts.user_by_token(_token(request))
+    if REQUIRE_AUTH and not user:
+        raise HTTPException(status_code=401, detail='请先登录')
+    try:
+        day = tools.latest_day()
+    except Exception:  # 无数据环境（CI）
+        day = ''
+    history = [t.model_dump() for t in body.history]
+
+    def gen():
+        cached = accounts.cache_get(body.message, day, history)
+        if cached:
+            if user:
+                accounts.log_usage(user['id'], body.message, 0, True, 0)
+            yield _sse({'type': 'done', 'answer': cached['answer'],
+                        'steps': cached['steps'], 'usage': cached['usage'],
+                        'model': 'cache', 'trace_id': None, 'fallback': False,
+                        'cached': True,
+                        'quota': accounts.quota(user) if user else None,
+                        'chart': None})
+            return
+        if user:
+            quota = accounts.quota(user)
+            if quota['remaining'] <= 0:
+                yield _sse({'type': 'error',
+                            'detail': f'今日额度已用完（{quota["limit"]} 次），明天再来'})
+                return
+        else:
+            try:
+                _ip_quota(request)
+            except HTTPException as exc:
+                yield _sse({'type': 'error', 'detail': exc.detail})
+                return
+        try:
+            agent_api_key()
+        except RuntimeError as exc:
+            yield _sse({'type': 'error', 'detail': str(exc)})
+            return
+
+        started = time.perf_counter()
+        steps, done = [], None
+        try:
+            for event in agent_run_stream(body.message.strip(),
+                                          max_steps=body.max_steps,
+                                          history=history):
+                if event['type'] == 'step':
+                    steps.append({k: event.get(k) for k in
+                                  ('step', 'tool', 'ok', 'latency_ms', 'error')})
+                    yield _sse(event)
+                elif event['type'] == 'delta':
+                    yield _sse(event)
+                elif event['type'] == 'done':
+                    done = event
+        except RuntimeError as exc:
+            yield _sse({'type': 'error', 'detail': str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            yield _sse({'type': 'error', 'detail': f'Agent 调用失败：{exc}'})
+            return
+        if not done:
+            yield _sse({'type': 'error', 'detail': '没有拿到回答'})
+            return
+
+        answer = done.get('answer') or ''
+        usage = done.get('usage') or {}
+        elapsed = (time.perf_counter() - started) * 1000
+        if not done.get('fallback'):
+            accounts.cache_put(body.message, day, answer, steps, usage,
+                               history=history)
+        accounts.log_usage(user['id'] if user else None, body.message,
+                           usage.get('total_tokens', 0), False, elapsed)
+        yield _sse({'type': 'done', 'answer': answer, 'steps': steps,
+                    'usage': usage, 'model': done.get('model') or '',
+                    'trace_id': done.get('trace_id'),
+                    'fallback': bool(done.get('fallback')), 'cached': False,
+                    'quota': accounts.quota(user) if user else None,
+                    'chart': chart.build(done.get('trace'))})
+
+    return StreamingResponse(
+        gen(), media_type='text/event-stream',
+        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
 @app.get('/chat/suggestions', response_model=SuggestionsOut, tags=['agent'])
 def chat_suggestions():
     """按最新交易日数据生成首屏可问的问题。"""
@@ -575,4 +668,5 @@ def chat(body: ChatIn, request: Request):
             'model': out.get('model') or '',
             'trace_id': out.get('trace_id'),
             'fallback': bool(out.get('fallback')), 'cached': False,
-            'quota': accounts.quota(user) if user else None}
+            'quota': accounts.quota(user) if user else None,
+            'chart': chart.build(out.get('trace'))}

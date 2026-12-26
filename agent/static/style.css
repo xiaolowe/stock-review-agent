@@ -46,7 +46,10 @@ html, body {
   backdrop-filter: blur(10px);
 }
 
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand h1 { white-space: nowrap; }
+.top-actions { flex: none; }
+.top-actions .ghost { white-space: nowrap; }
 
 .logo {
   width: 40px;
@@ -233,6 +236,10 @@ textarea::placeholder { color: #62748c; }
   text-align: center;
 }
 
+@media (max-width: 820px) {
+  .sub { display: none; }
+}
+
 @media (max-width: 640px) {
   .app { padding: 10px 10px 8px; }
   .topbar { padding: 8px 10px; }
@@ -289,3 +296,12 @@ textarea::placeholder { color: #62748c; }
 }
 .md-table th { background: var(--panel-2); color: var(--muted); font-weight: 600; }
 .md-table tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+
+/* 图表：工具数据由后端压成 labels/values，这里只画 */
+.chart { margin: 10px 0 6px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart-label { fill: var(--muted); font-size: 11px; }
+.chart-value { fill: var(--text); font-size: 10.5px; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; }
+.chart-dot { fill: var(--accent); }
+.chart-bar { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }

@@ -84,7 +84,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
-| `POST /chat` | 单轮对话：`{"message": "..."}` |
+| `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
+| `POST /chat/stream` | 同一套逻辑的 SSE 版本：`delta` 片段、`step` 工具进度、`done` 最终结果 |
 | `POST /auth/douyin` | 小程序 `tt.login` 的 code 换会话 token |
 | `GET /auth/me` | 当前用户、会员状态与今日额度 |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
@@ -109,7 +110,11 @@ QPS 176.8，P95 1.49s，成功率 100%。
 `POST /chat` 需要模型 key（DeepSeek 或 doubao）；未配置时页面会直接显示配置提示，
 不会伪造回答。当前是非流式对话：支持连续追问，页面保留最近 8 轮随请求发送
 `history`，后端只用来理解「那它呢」这类指代和省略，数字仍必须重新调工具；回答缓存按
-历史分键，同一句话在不同上下文不会串答。流式输出留给后续阶段。
+历史分键，同一句话在不同上下文不会串答。
+
+页面走 `POST /chat/stream`（SSE）：先推工具进度，再逐段推回答，首字约 1.5 秒出现；
+浏览器不支持流式时自动退回 `POST /chat`。工具结果里的序列/排名会压成 `chart`
+（`type/title/labels/values/unit`），前端用 SVG 画折线和柱状图，模型不参与画图。
 
 ## 会员与额度
 
