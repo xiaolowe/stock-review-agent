@@ -20,12 +20,12 @@ from typing import Annotated
 
 import httpx
 from anyio import to_thread
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import (FileResponse, JSONResponse,
                                StreamingResponse)
 from opentelemetry.trace import Status, StatusCode
 
-from . import accounts, chart, suggestions, tools
+from . import accounts, chart, conversations, daily_report, suggestions, tools
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .agent import run_stream as agent_run_stream
@@ -43,6 +43,7 @@ from .schemas import (
     ChatIn,
     ChatOut,
     ConditionalOut,
+    ConversationOut,
     DaysOut,
     ExtremesOut,
     HealthOut,
@@ -161,6 +162,9 @@ REQUIRE_AUTH = os.environ.get('REQUIRE_AUTH', '0') == '1'
 # 未登录用户的兜底限额：公开部署时按 IP 限制每日未命中缓存的提问数，防止陌生 IP 刷模型额度。
 # 计数落在库里（ip_usage 表），重启和多 worker 都共享。
 IP_DAILY = int(os.environ.get('IP_DAILY', '30'))
+# 白名单 IP 不受每日限额（自用/运维），逗号分隔
+IP_ALLOW = {x.strip() for x in (os.environ.get('IP_ALLOW') or '').split(',')
+            if x.strip()}
 # 页面上是否显示 trace（自用时排查问题用；用户版设 SHOW_TRACE=0 关掉）
 SHOW_TRACE = os.environ.get('SHOW_TRACE', '1') == '1'
 
@@ -169,6 +173,8 @@ def _ip_quota(request: Request):
     if IP_DAILY <= 0:
         return
     host = request.client.host if request.client else 'unknown'
+    if host in IP_ALLOW:
+        return
     try:
         accounts.ip_take(accounts.today(), host, IP_DAILY)
     except ValueError as exc:
@@ -251,8 +257,17 @@ def static_files(path: str):
 
 @app.get('/health', response_model=HealthOut, tags=['meta'])
 def health():
-    """服务和数据是否可用。"""
-    return {'status': 'ok', 'latest_day': tools.latest_day()}
+    """服务和数据是否可用：快照落后交易日 4 天以上判为 stale。"""
+    try:
+        info = tools.data_health()
+    except Exception:  # noqa: BLE001
+        return {'status': 'no_data', 'latest_day': '', 'lag_days': None,
+                'files': {}}
+    lag = info.get('lag_days')
+    status = 'no_data' if not info.get('latest_day') else (
+        'stale' if lag is not None and lag > 4 else 'ok')
+    return {'status': status, 'latest_day': info['latest_day'],
+            'lag_days': lag, 'files': info['files']}
 
 
 @app.get('/days', response_model=DaysOut, tags=['meta'])
@@ -619,6 +634,29 @@ def admin_usage(request: Request, day: str = ''):
             'cache_hits': sum(int(r['cached'] or 0) for r in rows)}
 
 
+def _conversation(body, user):
+    """用传入的会话 ID；不存在或没传就新建一个。"""
+    cid = (body.conversation_id or '').strip()
+    if cid and conversations.exists(cid):
+        return cid
+    return conversations.create(user['id'] if user else None)
+
+
+def _history_for(cid, body):
+    """优先用服务端会话历史；旧客户端只传 history 时兼容。"""
+    rows = conversations.recent(cid, 8)
+    if rows:
+        return [{'role': r['role'], 'content': (r['content'] or '')[:2000]}
+                for r in rows]
+    return _history_of(body)
+
+
+def _save_turn(cid, user, question, answer, day=''):
+    uid = user['id'] if user else None
+    conversations.append(cid, 'user', question, user_id=uid, day=day)
+    conversations.append(cid, 'assistant', answer, day=day)
+
+
 def _history_of(body):
     """追问历史：最多 8 轮，每轮截断到 2000 字，避免把长回答整段塞回模型。"""
     return [{'role': turn.role, 'content': turn.content[:2000]}
@@ -639,7 +677,8 @@ def chat_stream(body: ChatIn, request: Request):
         day = tools.latest_day()
     except Exception:  # 无数据环境（CI）
         day = ''
-    history = _history_of(body)
+    cid = _conversation(body, user)
+    history = _history_for(cid, body)
 
     def gen():
         cache_history = accounts.cache_history(body.message, history)
@@ -647,12 +686,13 @@ def chat_stream(body: ChatIn, request: Request):
         if cached:
             accounts.log_usage(user['id'] if user else None, body.message,
                                0, True, 0, status='cached')
+            _save_turn(cid, user, body.message, cached['answer'], day)
             yield _sse({'type': 'done', 'answer': cached['answer'],
                         'steps': cached['steps'], 'usage': cached['usage'],
                         'model': 'cache', 'trace_id': None, 'fallback': False,
                         'cached': True,
                         'quota': accounts.quota(user) if user else None,
-                        'chart': None})
+                        'chart': None, 'conversation_id': cid})
             return
         if user:
             quota = accounts.quota(user)
@@ -712,16 +752,47 @@ def chat_stream(body: ChatIn, request: Request):
                            usage.get('total_tokens', 0), False, elapsed,
                            tools=','.join(s['tool'] for s in steps),
                            status='fallback' if done.get('fallback') else 'ok')
+        _save_turn(cid, user, body.message, answer, day)
         yield _sse({'type': 'done', 'answer': answer, 'steps': steps,
                     'usage': usage, 'model': done.get('model') or '',
                     'trace_id': done.get('trace_id') if SHOW_TRACE else None,
                     'fallback': bool(done.get('fallback')), 'cached': False,
                     'quota': accounts.quota(user) if user else None,
-                    'chart': chart.build(done.get('trace'))})
+                    'chart': chart.build(done.get('trace')),
+                    'conversation_id': cid})
 
     return StreamingResponse(
         gen(), media_type='text/event-stream',
         headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+@app.get('/conversations', tags=['agent'])
+def list_conversations(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=100, description='返回条数')] = 20,
+):
+    """登录用户的最近会话列表；未登录返回空（会话 ID 本身即凭证）。"""
+    user = accounts.user_by_token(_token(request))
+    if not user:
+        return {'conversations': []}
+    return {'conversations': conversations.list_for_user(user['id'], limit)}
+
+
+@app.get('/conversations/{cid}', response_model=ConversationOut, tags=['agent'])
+def get_conversation(cid: str):
+    """按会话 ID 取消息列表（ID 不可猜，作为访问凭证）。"""
+    if not conversations.exists(cid):
+        raise HTTPException(status_code=404, detail='会话不存在')
+    rows = conversations.list_messages(cid)
+    title = rows[0]['content'][:40] if rows else ''
+    return {'id': cid, 'title': title, 'messages': rows}
+
+
+@app.delete('/conversations/{cid}', tags=['agent'])
+def delete_conversation(cid: str):
+    """删除会话及其消息（前端清空对话用）。"""
+    conversations.delete(cid)
+    return {'deleted': True, 'id': cid}
 
 
 @app.get('/trace/{trace_id}', response_model=TraceOut, tags=['meta'])
@@ -735,6 +806,37 @@ def get_trace(trace_id: str):
     if not spans:
         raise HTTPException(status_code=404, detail='没有找到这条 trace')
     return {'trace_id': trace_id, 'spans': spans}
+
+
+@app.get('/reports', tags=['agent'])
+def list_reports(
+    limit: Annotated[int, Query(ge=1, le=120, description='返回最近几份')] = 30,
+):
+    """历史复盘报告列表。"""
+    return {'reports': daily_report.list_recent(limit)}
+
+
+@app.get('/report/{name}', tags=['agent'])
+def download_report(name: str):
+    """下载某天的复盘报告（Markdown）。"""
+    day = name[:-3] if name.endswith('.md') else name
+    data = daily_report.get(day)
+    if not data:
+        raise HTTPException(status_code=404, detail='这一天的复盘还没生成')
+    return Response(content=data['answer'],
+                    media_type='text/markdown; charset=utf-8',
+                    headers={'Content-Disposition':
+                             f'attachment; filename="review-{day}.md"'})
+
+
+@app.get('/report', tags=['agent'])
+def get_daily_report(date: DateQuery = ''):
+    """当日复盘报告（收盘后由定时任务生成）；没生成返回 404。"""
+    day = _resolve_day(date)
+    data = daily_report.get(day)
+    if not data:
+        raise HTTPException(status_code=404, detail='这一天的复盘还没生成')
+    return data
 
 
 @app.get('/chat/suggestions', response_model=SuggestionsOut, tags=['agent'])
@@ -753,17 +855,20 @@ def chat(body: ChatIn, request: Request):
         day = tools.latest_day()
     except Exception:  # 无数据环境（CI）仍允许跑契约测试
         day = ''
-    history = _history_of(body)
+    cid = _conversation(body, user)
+    history = _history_for(cid, body)
 
     cache_history = accounts.cache_history(body.message, history)
     cached = accounts.cache_get(body.message, day, cache_history)
     if cached:
         accounts.log_usage(user['id'] if user else None, body.message,
                            0, True, 0, status='cached')
+        _save_turn(cid, user, body.message, cached['answer'], day)
         return {'answer': cached['answer'], 'steps': cached['steps'],
                 'usage': cached['usage'], 'model': 'cache',
                 'trace_id': None, 'fallback': False, 'cached': True,
-                'quota': accounts.quota(user) if user else None}
+                'quota': accounts.quota(user) if user else None,
+                'conversation_id': cid}
 
     if user:
         q = accounts.quota(user)
@@ -805,9 +910,11 @@ def chat(body: ChatIn, request: Request):
                        usage.get('total_tokens', 0), False, elapsed,
                        tools=','.join(s['tool'] for s in steps),
                        status='fallback' if out.get('fallback') else 'ok')
+    _save_turn(cid, user, body.message, answer, day)
     return {'answer': answer, 'steps': steps, 'usage': usage,
             'model': out.get('model') or '',
             'trace_id': out.get('trace_id') if SHOW_TRACE else None,
             'fallback': bool(out.get('fallback')), 'cached': False,
             'quota': accounts.quota(user) if user else None,
-            'chart': chart.build(out.get('trace'))}
+            'chart': chart.build(out.get('trace')),
+            'conversation_id': cid}

@@ -371,3 +371,65 @@ textarea::placeholder { color: #62748c; }
 .trace-id span { color: var(--text); user-select: all; }
 
 .trace-row.status-unset .tr-status { color: var(--muted); }
+
+/* 今日复盘卡片 */
+.report-card {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(26, 36, 49, 0.95), rgba(20, 28, 38, 0.95));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.report-body { white-space: normal; }
+.report-card.collapsed .report-body {
+  max-height: 170px;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+
+/* 复盘卡片里的正文：左对齐、引用和表格适配卡片宽度 */
+.report-body { text-align: left; }
+.report-body blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+.report-body .md-table th,
+.report-body .md-table td { white-space: normal; font-size: 12.5px; }
+.report-body h1 { font-size: 17px; margin: 6px 0 10px; }
+.report-body h2 { font-size: 15px; margin: 14px 0 8px; }
+
+.report-actions { display: flex; align-items: center; gap: 8px; }
+.report-day {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.report-actions .ghost { text-decoration: none; }
+
+.report-modal-body {
+  padding: 14px 16px;
+  overflow: auto;
+  text-align: left;
+}
+.report-modal-body table { font-size: 12.5px; }
+.report-modal-body th,
+.report-modal-body td { white-space: normal; }
+.report-modal-body blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}

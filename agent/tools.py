@@ -564,6 +564,32 @@ def conditional(metric='sentiment', op='<', value=20,
     }
 
 
+def data_health():
+    """关键数据文件与新鲜度：最新快照日、距今天数、各文件是否就绪。"""
+    from datetime import date, datetime
+    days = available_days()
+    latest = days[-1] if days else ''
+    lag = None
+    if latest:
+        try:
+            lag = (date.today() - datetime.strptime(latest, '%Y%m%d').date()).days
+        except ValueError:
+            lag = None
+    files = {
+        'snapshots': os.path.exists(SNAPSHOT),
+        'sentiment': os.path.exists(os.path.join(DATA, 'sentiment.csv')),
+        'breaks': os.path.exists(BREAK_FILE),
+    }
+    flow = flow_days()
+    files['money_flow_day'] = flow[-1] if flow else ''
+    auctions = []
+    if os.path.isdir(AUCTION_DIR):
+        auctions = sorted(f[:-4] for f in os.listdir(AUCTION_DIR)
+                          if f.endswith('.csv'))
+    files['auction_day'] = auctions[-1] if auctions else ''
+    return {'latest_day': latest, 'lag_days': lag, 'files': files}
+
+
 def metric_name(value=''):
     key = str(value or 'sentiment').strip().lower()
     if key not in _METRIC_ALIAS:

@@ -7,7 +7,13 @@
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('sendBtn');
   const clearBtn = document.getElementById('clearBtn');
+  const reportBtn = document.getElementById('reportBtn');
   const latestDay = document.getElementById('latestDay');
+  const reportCard = document.getElementById('reportCard');
+  const reportBody = document.getElementById('reportBody');
+  const reportToggle = document.getElementById('reportToggle');
+  const reportDay = document.getElementById('reportDay');
+  const reportDownload = document.getElementById('reportDownload');
 
   let busy = false;
   let suggestions = [];
@@ -15,6 +21,8 @@
   // 最近几轮问答，随请求发给后端理解「那它呢」这类追问；后端只用来解析指代。
   let history = [];
   const HISTORY_LIMIT = 8;
+  // 服务端会话：跨刷新保留上下文；没登录也能用，ID 本身即凭证
+  let conversationId = localStorage.getItem('conv_id') || '';
 
   const escapeHtml = (s) => String(s)
     .replaceAll('&', '&amp;')
@@ -99,9 +107,9 @@
 
       if (/^([-*_])\1{2,}$/.test(t)) { closeList(); out.push('<hr>'); i += 1; continue; }
 
-      if (/^>\s?/.test(t)) {
+      if (/^(&gt;|>)\s?/.test(t)) {
         closeList();
-        out.push(`<blockquote>${inline(t.replace(/^>\s?/, ''))}</blockquote>`);
+        out.push(`<blockquote>${inline(t.replace(/^(&gt;|>)\s?/, ''))}</blockquote>`);
         i += 1;
         continue;
       }
@@ -348,10 +356,7 @@
     const resp = await fetch('/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: question,
-        history: history.slice(-HISTORY_LIMIT),
-      }),
+      body: JSON.stringify({ message: question, conversation_id: conversationId }),
     });
     let data = {};
     try { data = await resp.json(); } catch (_) { /* ignore */ }
@@ -368,10 +373,7 @@
     const resp = await fetch('/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: question,
-        history: history.slice(-HISTORY_LIMIT),
-      }),
+      body: JSON.stringify({ message: question, conversation_id: conversationId }),
     });
     if (!resp.ok || !resp.body) return null;  // 老服务/代理不支持流式，退回一次性接口
     const reader = resp.body.getReader();
@@ -460,10 +462,9 @@
     const meta = bubble.querySelector('.meta');
     if (chartNode && meta) bubble.insertBefore(chartNode, meta);
     else if (chartNode) bubble.appendChild(chartNode);
-    if (data.answer) {
-      history.push({ role: 'user', content: question },
-                   { role: 'assistant', content: data.answer.slice(0, 2000) });
-      if (history.length > HISTORY_LIMIT) history = history.slice(-HISTORY_LIMIT);
+    if (data.conversation_id) {
+      conversationId = data.conversation_id;
+      localStorage.setItem('conv_id', conversationId);
     }
     setFollowups();
   }
@@ -570,10 +571,127 @@
     followups.innerHTML = '';
     welcome.hidden = false;
     history = [];
+    if (conversationId) {
+      fetch(`/conversations/${conversationId}`, { method: 'DELETE' }).catch(() => {});
+      conversationId = '';
+      localStorage.removeItem('conv_id');
+    }
     renderChips(suggestChips, suggestions, 6);
     input.focus();
   });
 
+  async function restoreConversation() {
+    if (!conversationId) return;
+    try {
+      const resp = await fetch(`/conversations/${conversationId}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const list = data.messages || [];
+      if (!list.length) return;
+      welcome.hidden = true;
+      list.forEach((m) => addMessage(
+        m.role === 'assistant' ? 'assistant' : 'user', m.content));
+    } catch (_) {
+      conversationId = '';
+      localStorage.removeItem('conv_id');
+    }
+  }
+
+  function showReport(data) {
+    if (!data || !data.answer) return;
+    reportBody.innerHTML = renderMarkdown(data.answer);
+    reportCard.hidden = false;
+    reportDownload.href = `/report/${data.day}.md`;
+    reportDownload.setAttribute('download', `review-${data.day}.md`);
+    if (reportDay.value !== data.day) reportDay.value = data.day;
+  }
+
+  async function showReportModal(day) {
+    const mask = document.createElement('div');
+    mask.className = 'trace-mask';
+    const box = document.createElement('div');
+    box.className = 'trace-box';
+    box.innerHTML = `<div class="trace-head">
+        <span class="trace-title">今日复盘</span>
+        <span class="trace-actions">
+          <select class="report-day" data-role="day" hidden></select>
+          <a class="ghost" data-role="download" href="#" download>下载</a>
+          <button type="button" class="ghost" data-act="close">关闭</button>
+        </span>
+      </div>
+      <div class="report-modal-body">加载中…</div>`;
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+    const body = box.querySelector('.report-modal-body');
+    const select = box.querySelector('[data-role="day"]');
+    const download = box.querySelector('[data-role="download"]');
+
+    const load = async (target) => {
+      try {
+        const listResp = await fetch('/reports');
+        if (listResp.ok) {
+          const list = (await listResp.json()).reports || [];
+          if (list.length) {
+            select.innerHTML = list
+              .map((r) => `<option value="${r.day}">${r.day.slice(4, 6)}-${r.day.slice(6, 8)}</option>`)
+              .join('');
+            select.hidden = list.length < 2;
+            if (!target) target = list[0].day;
+          }
+        }
+        const url = target ? `/report?date=${target}` : '/report';
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        body.innerHTML = renderMarkdown(data.answer || '（空报告）');
+        download.href = `/report/${data.day}.md`;
+        select.value = data.day;
+      } catch (err) {
+        body.textContent = `加载失败：${err.message}`;
+      }
+    };
+
+    box.addEventListener('click', (e) => {
+      if (e.target && e.target.dataset && e.target.dataset.act === 'close') mask.remove();
+    });
+    mask.addEventListener('click', (e) => {
+      if (e.target === mask) mask.remove();
+    });
+    select.addEventListener('change', () => load(select.value));
+    await load(day);
+  }
+
+  reportBtn.addEventListener('click', () => showReportModal());
+
+  async function loadReport(day) {
+    try {
+      const listResp = await fetch('/reports');
+      if (listResp.ok) {
+        const list = (await listResp.json()).reports || [];
+        if (list.length) {
+          reportDay.innerHTML = list
+            .map((r) => `<option value="${r.day}">${r.day.slice(4, 6)}-${r.day.slice(6, 8)}</option>`)
+            .join('');
+          reportDay.hidden = list.length < 2;
+          if (!day) day = list[0].day;
+        }
+      }
+      const url = day ? `/report?date=${day}` : '/report';
+      const resp = await fetch(url);
+      if (!resp.ok) return;
+      showReport(await resp.json());
+    } catch (_) { /* 没有报告就不显示 */ }
+  }
+
+  reportDay.addEventListener('change', () => loadReport(reportDay.value));
+
+  reportToggle.addEventListener('click', () => {
+    const collapsed = reportCard.classList.toggle('collapsed');
+    reportToggle.textContent = collapsed ? '展开' : '收起';
+  });
+
   loadSuggestions();
+  loadReport();
+  restoreConversation();
   input.focus();
 })();

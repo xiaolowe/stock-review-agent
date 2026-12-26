@@ -28,11 +28,11 @@ Page({
   send() {
     const text = (this.data.input || '').trim();
     if (!text || this.data.sending) return;
-    this.history = this.history || [];
+    this.conversationId = this.conversationId || tt.getStorageSync('conv_id') || '';
     const messages = this.data.messages.concat([{ role: 'user', text, steps: [] }]);
     this.setData({ messages, input: '', sending: true }, () => this.scroll());
 
-    api.chat(text, this.history).then((r) => {
+    api.chat(text, this.conversationId).then((r) => {
       const steps = (r.steps || []).map((s) => ({
         tool: s.tool,
         ok: s.ok,
@@ -41,11 +41,9 @@ Page({
       const trace = r.trace_id ? 'trace ' + String(r.trace_id).slice(0, 8) + '…' : '';
       const quota = r.quota ? '今日剩余 ' + r.quota.remaining + ' 次' : '';
       messages.push({ role: 'assistant', text: fmt.clean(r.answer || '（空回答）'), steps, trace, quota });
-      if (r.answer) {
-        this.history = this.history.concat([
-          { role: 'user', content: text },
-          { role: 'assistant', content: r.answer }
-        ]).slice(-8);
+      if (r.conversation_id) {
+        this.conversationId = r.conversation_id;
+        tt.setStorageSync('conv_id', this.conversationId);
       }
       this.setData({ messages, sending: false }, () => this.scroll());
     }).catch((e) => {

@@ -126,6 +126,30 @@ CREATE TABLE IF NOT EXISTS ip_usage(
   updated_at TEXT NOT NULL,
   PRIMARY KEY(day, ip)
 );
+CREATE TABLE IF NOT EXISTS conversations(
+  id TEXT PRIMARY KEY,
+  user_id INTEGER,
+  title TEXT DEFAULT '',
+  day TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS messages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_conversations_updated ON conversations(updated_at);
+CREATE TABLE IF NOT EXISTS reports(
+  day TEXT PRIMARY KEY,
+  answer TEXT NOT NULL,
+  usage TEXT DEFAULT '{}',
+  steps TEXT DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
 """
 
 MYSQL_SCHEMA = [
@@ -184,6 +208,31 @@ MYSQL_SCHEMA = [
       n INT NOT NULL DEFAULT 0,
       updated_at VARCHAR(32) NOT NULL,
       PRIMARY KEY(day, ip)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS conversations(
+      id VARCHAR(64) PRIMARY KEY,
+      user_id BIGINT,
+      title VARCHAR(255) DEFAULT '',
+      day VARCHAR(16) DEFAULT '',
+      created_at VARCHAR(32) NOT NULL,
+      updated_at VARCHAR(32) NOT NULL,
+      KEY idx_conversations_user(user_id),
+      KEY idx_conversations_updated(updated_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS messages(
+      id BIGINT PRIMARY KEY AUTO_INCREMENT,
+      conversation_id VARCHAR(64) NOT NULL,
+      role VARCHAR(16) NOT NULL,
+      content MEDIUMTEXT NOT NULL,
+      created_at VARCHAR(32) NOT NULL,
+      KEY idx_messages_conv(conversation_id, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS reports(
+      day VARCHAR(16) PRIMARY KEY,
+      answer MEDIUMTEXT NOT NULL,
+      `usage` MEDIUMTEXT,
+      steps MEDIUMTEXT,
+      created_at VARCHAR(32) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 ]
 

@@ -67,7 +67,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 
 | 端点 | 说明 |
 |---|---|
-| `GET /health` | 服务和数据可用性 |
+| `GET /health` | 服务和数据可用性：`status`（ok/stale/no_data）、`lag_days`、关键文件最新日期 |
 | `GET /days` | 有快照的交易日 |
 | `GET /tools/sentiment?date=` | 情绪温度 |
 | `GET /tools/ranking?date=` | 题材排名 |
@@ -89,9 +89,15 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
+| `GET /report` | 当日复盘报告（收盘后自动生成，首页卡片展示） |
+| `GET /reports` | 历史复盘报告列表（日期 + 标题） |
+| `GET /report/{day}.md` | 下载某天的复盘报告（Markdown） |
 | `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
 | `POST /chat/stream` | 同一套逻辑的 SSE 版本：`delta` 片段、`step` 工具进度、`done` 最终结果 |
 | `GET /trace/{trace_id}` | 按 trace_id 返回这次请求的 span（页面上点 trace 展开） |
+| `GET /conversations` | 登录用户的最近会话列表（未登录返回空） |
+| `GET /conversations/{id}` | 会话消息（ID 不可猜，作为访问凭证） |
+| `DELETE /conversations/{id}` | 删除会话（页面「清空对话」调用） |
 | `POST /auth/douyin` | 小程序 `tt.login` 的 code 换会话 token |
 | `GET /auth/me` | 当前用户、会员状态与今日额度 |
 | `GET /admin/questions?day=&status=&limit=` | 最近提问：问题、工具、状态（ok/cached/fallback/error） |
@@ -119,6 +125,10 @@ QPS 176.8，P95 1.49s，成功率 100%。
 不会伪造回答。当前是非流式对话：支持连续追问，页面保留最近 8 轮随请求发送
 `history`，后端只用来理解「那它呢」这类指代和省略，数字仍必须重新调工具；回答缓存按
 历史分键，同一句话在不同上下文不会串答。
+
+多轮上下文存在服务端 `conversations` / `messages` 表：请求带 `conversation_id`，不传或失效就新建一个，
+响应里返回同一个 ID；网页把它存在 localStorage，刷新后可恢复整段对话，「清空对话」会同时删服务端会话。
+没登录也能用，会话 ID 本身即访问凭证。
 
 页面走 `POST /chat/stream`（SSE）：先推工具进度，再逐段推回答，首字约 1.5 秒出现；
 浏览器不支持流式时自动退回 `POST /chat`。工具结果里的序列/排名会压成 `chart`
@@ -166,6 +176,22 @@ curl -X POST http://127.0.0.1:8012/admin/codes \
 curl http://127.0.0.1:8012/admin/usage?day=20261226 \
   -H "X-Admin-Token: $ADMIN_TOKEN"
 ```
+
+## 运维：健康检查与清理
+
+`GET /health` 返回 `status`（`ok` / `stale` / `no_data`）、最新快照距今天数 `lag_days`，
+以及快照、情绪、炸板、资金流、竞价各自的最新日期——`lag_days > 4` 判为 `stale`，
+用来发现「收盘同步没跑」或「云端缺文件」。
+
+历史数据保留期清理：
+
+```bash
+.venv/bin/python -m agent.maintenance --days 90 --dry-run   # 先看会删多少
+.venv/bin/python -m agent.maintenance --days 90             # 真删
+```
+
+清理范围：`usage` / `cache` / `conversations`（含孤儿 `messages`）按 90 天，`ip_usage` 按 7 天。
+建议用 cron 每天凌晨跑一次。
 
 ## 提问日志与缺口反推
 
@@ -230,6 +256,7 @@ docker run -p 8012:8012 \
 - `daily_run.sh` 收盘后自动 rsync 代码到这里并 `systemctl restart stock-agent`，同时同步
   `sentiment.csv`；设 `SKIP_AGENT_DEPLOY=1` 可跳过。
 - `SHOW_TRACE`：页面上是否显示 trace（默认 1）；给用户用的版本设 0，回答里不再返回 trace_id，`/trace/*` 也返回 404。
+- `IP_ALLOW`：白名单 IP（逗号分隔），不受 `IP_DAILY` 限制，用于自用和运维。
 - 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
   防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
 - 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。

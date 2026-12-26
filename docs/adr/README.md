@@ -14,5 +14,6 @@
 | [0010](0010-multiturn-history.md) | 多轮追问由前端携带历史，缓存按历史分键 | Accepted |
 | [0011](0011-streaming-and-charts.md) | 流式用 SSE，图表由后端给数据点、前端画 SVG | Accepted |
 | [0012](0012-self-and-user-profiles.md) | 自用版与用户版共用一套代码，用 profile 区分 | Proposed |
+| [0013](0013-server-side-conversations.md) | 多轮会话存服务端，客户端只持会话 ID | Accepted |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。

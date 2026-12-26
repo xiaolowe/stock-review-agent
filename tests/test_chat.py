@@ -195,3 +195,15 @@ def test_short_standalone_question_is_cacheable():
     assert accounts.cache_history('涨停几家', history) == []
     assert accounts.cache_history('那它呢', history) == history
     assert accounts.cache_history('还有呢', history) == history
+
+
+def test_ip_allowlist_skips_quota(monkeypatch):
+    monkeypatch.setattr(api_module, 'IP_DAILY', 1)
+    monkeypatch.setattr(api_module, 'IP_ALLOW', {'testclient'})
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test')
+    monkeypatch.setattr(api_module, 'agent_run', lambda *a, **k: {
+        'answer': 'ok', 'steps': 1, 'trace': [], 'usage': {},
+        'model': 'fake', 'trace_id': 't'})
+    for _ in range(3):
+        r = client.post('/chat', json={'message': '白名单问题' + str(_)})
+        assert r.status_code == 200

@@ -370,10 +370,26 @@ class ChatTurn(BaseModel):
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=500, description='用户问题')
+    conversation_id: str = Field(default='', max_length=64,
+                                 description='服务端会话 ID；不传则自动新建')
     history: list[ChatTurn] = Field(
         default_factory=list, max_length=8,
         description='最近几轮对话，用于理解「那它呢」这类追问')
     max_steps: int = Field(default=4, ge=1, le=8)
+
+
+class ConversationMessage(BaseModel):
+    id: int | None = None
+    role: str
+    content: str
+    created_at: str | None = None
+
+
+class ConversationOut(BaseModel):
+    id: str
+    title: str = ''
+    updated_at: str | None = None
+    messages: list[ConversationMessage] = []
 
 
 class ChatStep(BaseModel):
@@ -417,6 +433,7 @@ class ChatOut(BaseModel):
     cached: bool = False
     quota: QuotaOut | None = None
     chart: ChartData | None = None
+    conversation_id: str | None = None
 
 
 class AdminQuestionRow(BaseModel):
@@ -490,5 +507,8 @@ class SummaryOut(BaseModel):
 
 
 class HealthOut(BaseModel):
-    status: str
+    status: str = Field(description='ok / stale / no_data')
     latest_day: str
+    lag_days: int | None = Field(description='最新快照距今天数')
+    files: dict = Field(default_factory=dict,
+                        description='关键数据文件状态与最新日期')

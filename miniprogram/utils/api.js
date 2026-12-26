@@ -43,9 +43,9 @@ module.exports = {
   summary(date) {
     return request('/tools/summary' + (date ? '?date=' + date : ''));
   },
-  chat(message, history) {
+  chat(message, conversationId) {
     const data = { message };
-    if (history && history.length) data.history = history.slice(-8);
+    if (conversationId) data.conversation_id = conversationId;
     return request('/chat', { method: 'POST', data });
   },
   login(code) {

@@ -18,12 +18,24 @@
       </div>
       <div class="top-actions">
         <span class="day-badge" id="latestDay">数据加载中…</span>
+        <button class="ghost" id="reportBtn" type="button">今日复盘</button>
         <button class="ghost" id="clearBtn" type="button">清空对话</button>
       </div>
     </header>
 
     <main class="chat" id="chat">
       <section class="welcome" id="welcome">
+        <section class="report-card collapsed" id="reportCard" hidden>
+          <div class="report-head">
+            <span>今日复盘</span>
+            <span class="report-actions">
+              <select id="reportDay" class="report-day" hidden></select>
+              <a id="reportDownload" class="ghost" href="#" download>下载</a>
+              <button type="button" class="ghost" id="reportToggle">展开</button>
+            </span>
+          </div>
+          <div class="report-body" id="reportBody"></div>
+        </section>
         <h2>问点什么？</h2>
         <p>所有数字来自本地涨停快照与情绪数据，模型只负责选工具和解释。</p>
         <div class="chips" id="suggestChips"></div>
