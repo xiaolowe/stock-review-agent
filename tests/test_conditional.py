@@ -41,6 +41,7 @@ def test_conditional_rejects_bad_op():
     assert r.status_code == 422
 
 
+@pytest.mark.skipif(not HAS_DATA, reason='需要本地快照与情绪数据')
 def test_conditional_tolerates_quoted_op():
     from agent.tool_specs import dispatch
     out = dispatch('get_conditional', {
