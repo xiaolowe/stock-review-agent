@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""DeepSeek 单 Agent：只读工具 + function calling。
+"""单 Agent：只读工具 + function calling（模型走 agent.llm 适配层）。
 
 配置（按优先级）：
-    DEEPSEEK_API_KEY 环境变量，或 ~/.config/deepseek/api_key
-    DEEPSEEK_BASE_URL 默认 https://api.deepseek.com/v1
-    DEEPSEEK_MODEL    默认 deepseek-flash
+    LLM_PROVIDER=deepseek|doubao
+    DeepSeek: DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL
+    doubao:   DOUBAO_BASE_URL / DOUBAO_API_KEY / DOUBAO_MODEL
 
 用法：
     python -m agent.agent "2026-12-18 的情绪和题材排名"
@@ -15,66 +15,29 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 
-import httpx
 from opentelemetry.trace import Status, StatusCode
 
+from . import llm
 from .prompts import SYSTEM_PROMPT
 from .tool_specs import TOOLS, ToolError, dispatch, tool_result_content
 from .tracing import span, trace_id
 
-DEFAULT_BASE = 'https://api.deepseek.com/v1'
-DEFAULT_MODEL = 'deepseek-flash'
+DEFAULT_BASE = llm.DEFAULT_DEEPSEEK_BASE
+DEFAULT_MODEL = llm.DEFAULT_DEEPSEEK_MODEL
 FALLBACK_EMPTY = '工具调用超过上限，且模型未返回可用回答。'
 
 
 def api_key():
-    key = (os.environ.get('DEEPSEEK_API_KEY')
-           or os.environ.get('DEEPSEEK_KEY') or '').strip()
-    if key:
-        return key
-    path = Path(os.environ.get('DEEPSEEK_KEY_FILE',
-                               '~/.config/deepseek/api_key')).expanduser()
-    if path.exists():
-        key = path.read_text(encoding='utf-8').strip()
-        if key:
-            return key
-    raise RuntimeError(
-        '未配置 DeepSeek API key：设置 DEEPSEEK_API_KEY，'
-        f'或写入 {path}（chmod 600）')
+    return llm.api_key()
 
 
 def chat(messages, tools, model):
-    base = os.environ.get('DEEPSEEK_BASE_URL', DEFAULT_BASE).rstrip('/')
-    payload = {
-        'model': model,
-        'messages': messages,
-        'temperature': 0,
-    }
-    if tools:
-        payload['tools'] = tools
-        payload['tool_choice'] = 'auto'
-    try:
-        r = httpx.post(f'{base}/chat/completions', json=payload,
-                       headers={'Authorization': f'Bearer {api_key()}',
-                                'Content-Type': 'application/json'},
-                       timeout=120)
-    except httpx.HTTPError as e:
-        raise RuntimeError(f'DeepSeek 请求失败：{e}') from e
-    if r.status_code >= 400:
-        raise RuntimeError(f'DeepSeek {r.status_code}: {r.text[:300]}')
-    return r.json()
+    return llm.chat(messages, tools, model)
 
 
 def list_models():
-    base = os.environ.get('DEEPSEEK_BASE_URL', DEFAULT_BASE).rstrip('/')
-    r = httpx.get(f'{base}/models',
-                  headers={'Authorization': f'Bearer {api_key()}'},
-                  timeout=20)
-    if r.status_code >= 400:
-        raise RuntimeError(f'DeepSeek {r.status_code}: {r.text[:300]}')
-    return [m.get('id') for m in r.json().get('data', [])]
+    return llm.list_models()
 
 
 
@@ -98,7 +61,7 @@ def run(question, model=None, max_steps=4, chat_fn=None,
         system_prompt=None):
     """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。"""
     chat_fn = chat_fn or chat
-    model = model or os.environ.get('DEEPSEEK_MODEL', DEFAULT_MODEL)
+    model = model or llm.model_name()
     messages = [
         {'role': 'system', 'content': system_prompt or SYSTEM_PROMPT},
         {'role': 'user', 'content': question},

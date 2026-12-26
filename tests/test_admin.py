@@ -1,0 +1,57 @@
+# -*- coding: utf-8 -*-
+"""管理接口测试：兑换码批量生成、列表与用量汇总。"""
+import pytest
+from fastapi.testclient import TestClient
+
+from agent import accounts, db
+from agent.api import app
+
+client = TestClient(app)
+ADMIN = {'X-Admin-Token': 'secret'}
+
+
+@pytest.fixture(autouse=True)
+def tmp_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'app.db')
+    yield
+
+
+@pytest.fixture
+def admin(monkeypatch):
+    monkeypatch.setenv('ADMIN_TOKEN', 'secret')
+    yield
+
+
+def test_admin_token_required(monkeypatch):
+    monkeypatch.delenv('ADMIN_TOKEN', raising=False)
+    assert client.get('/admin/codes').status_code == 503
+    monkeypatch.setenv('ADMIN_TOKEN', 'secret')
+    assert client.get('/admin/codes').status_code == 401
+    assert client.get('/admin/codes',
+                      headers={'X-Admin-Token': 'wrong'}).status_code == 401
+
+
+def test_admin_create_and_list_codes(admin):
+    r = client.post('/admin/codes',
+                    json={'count': 3, 'days': 30, 'note': 'batch'},
+                    headers=ADMIN)
+    assert r.status_code == 200
+    codes = r.json()['codes']
+    assert len(codes) == 3
+
+    listing = client.get('/admin/codes', headers=ADMIN).json()
+    assert len(listing['codes']) == 3
+    assert all(c['used_by'] is None for c in listing['codes'])
+    assert {c['code'] for c in listing['codes']} == set(codes)
+
+
+def test_admin_usage_summary(admin):
+    accounts.log_usage(1, 'q1', tokens=100, cached=False)
+    accounts.log_usage(1, 'q2', tokens=0, cached=True)
+    r = client.get('/admin/usage', headers=ADMIN)
+    assert r.status_code == 200
+    d = r.json()
+    assert d['total_requests'] == 2
+    assert d['total_tokens'] == 100
+    assert d['cache_hits'] == 1
+    assert d['rows'][0]['user_id'] == 1

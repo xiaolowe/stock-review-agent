@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="card">
+    <view class="card-title">会员</view>
+    <view class="row"><text>当前状态</text><text class="muted">{{member ? '会员' : '免费用户'}}</text></view>
+    <view class="row"><text>会员到期</text><text class="muted">{{membershipUntil || '未开通'}}</text></view>
+    <view class="row"><text>今日额度</text><text class="muted">{{quota.used}} / {{quota.limit}}</text></view>
+    <view class="row"><text>剩余次数</text><text class="muted">{{quota.remaining}}</text></view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">兑换码</view>
+    <input class="input" value="{{code}}" placeholder="输入会员群里的兑换码" bindinput="onInput" />
+    <button class="primary redeem" bindtap="redeem" disabled="{{redeeming}}">兑换</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">说明</view>
+    <text class="muted">会员通过抖音会员群发放兑换码激活；数据为每日收盘快照，AI 回答仅供参考，不构成投资建议。交易为 T+1。</text>
+  </view>
+</view>

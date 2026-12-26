@@ -5,12 +5,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from agent import accounts, db
 from agent import api as api_module
 from agent.api import app
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_DATA = (ROOT / 'data' / 'limit_up_snapshots.csv').exists()
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def tmp_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'app.db')
+    yield
 
 
 def test_root_serves_chat_page():

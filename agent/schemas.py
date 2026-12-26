@@ -208,6 +208,46 @@ class PersistenceOut(BaseModel):
     streaks: list[StreakRun]
 
 
+class QuotaOut(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+    member: bool
+
+
+class UserOut(BaseModel):
+    id: int
+    openid: str
+    membership_until: str = ''
+    member: bool
+
+
+class LoginIn(BaseModel):
+    code: str = Field(min_length=1, max_length=200, description='tt.login 返回的 code')
+
+
+class LoginOut(BaseModel):
+    token: str
+    user: UserOut
+    quota: QuotaOut
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+
+
+class RedeemOut(BaseModel):
+    membership_until: str
+    member: bool
+    quota: QuotaOut
+    message: str
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    quota: QuotaOut
+
+
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=500, description='用户问题')
     max_steps: int = Field(default=4, ge=1, le=8)
@@ -228,6 +268,46 @@ class ChatOut(BaseModel):
     model: str
     trace_id: str | None = None
     fallback: bool = False
+    cached: bool = False
+    quota: QuotaOut | None = None
+
+
+class AdminCodesIn(BaseModel):
+    count: int = Field(default=10, ge=1, le=500)
+    days: int = Field(default=30, ge=1, le=365)
+    note: str = Field(default='', max_length=100)
+
+
+class AdminCodesOut(BaseModel):
+    codes: list[str]
+
+
+class CodeRow(BaseModel):
+    code: str
+    days: int
+    note: str = ''
+    used_by: int | None = None
+    used_at: str | None = None
+    created_at: str
+
+
+class AdminCodeListOut(BaseModel):
+    codes: list[CodeRow]
+
+
+class UsageRow(BaseModel):
+    user_id: int | None = None
+    n: int = 0
+    tokens: int = 0
+    cached: int = 0
+
+
+class AdminUsageOut(BaseModel):
+    day: str
+    rows: list[UsageRow]
+    total_requests: int
+    total_tokens: int
+    cache_hits: int
 
 
 class SuggestionsOut(BaseModel):

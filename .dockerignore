@@ -1,0 +1,10 @@
+.git
+.venv
+data
+eval
+tests
+docs
+miniprogram
+__pycache__
+*.pyc
+.DS_Store

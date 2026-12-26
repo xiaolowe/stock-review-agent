@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/chat/chat",
+    "pages/me/me"
+  ],
+  "window": {
+    "navigationBarTitleText": "舟衡复盘助手",
+    "navigationBarBackgroundColor": "#0b1016",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0b1016",
+    "backgroundTextStyle": "dark"
+  }
+}

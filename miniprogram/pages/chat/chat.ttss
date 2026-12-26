@@ -1,0 +1,139 @@
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #0b1016;
+}
+
+.messages {
+  flex: 1;
+  padding: 24rpx 24rpx 12rpx;
+  box-sizing: border-box;
+}
+
+.msg {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 24rpx;
+}
+
+.msg.user {
+  flex-direction: row-reverse;
+}
+
+.avatar {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  color: #8fa0b5;
+  background: #1a2431;
+  border: 1rpx solid #253243;
+  flex: none;
+}
+
+.msg.assistant .avatar {
+  color: #fff;
+  background: linear-gradient(135deg, #2f6bff, #5b93ff);
+  border: none;
+}
+
+.bubble {
+  margin: 0 16rpx;
+  max-width: 78%;
+  padding: 20rpx 24rpx;
+  border-radius: 20rpx;
+  background: #141c26;
+  border: 1rpx solid #253243;
+  font-size: 28rpx;
+  line-height: 1.7;
+}
+
+.bubble.user {
+  background: #23406e;
+  border-color: #2e548c;
+}
+
+.text {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.steps {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed #253243;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.step {
+  margin: 0 12rpx 8rpx 0;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid rgba(53, 192, 125, 0.35);
+  color: #35c07d;
+  font-size: 20rpx;
+}
+
+.trace {
+  margin-top: 8rpx;
+  color: #62748c;
+  font-size: 20rpx;
+}
+
+.quota {
+  margin-top: 6rpx;
+  color: #8fa0b5;
+  font-size: 20rpx;
+}
+
+.bottom {
+  height: 2rpx;
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 24rpx;
+  background: #141c26;
+  border-top: 1rpx solid #253243;
+}
+
+.input {
+  flex: 1;
+  height: 76rpx;
+  padding: 0 20rpx;
+  background: #1a2431;
+  border: 1rpx solid #253243;
+  border-radius: 16rpx;
+  color: #e7eef7;
+  font-size: 28rpx;
+}
+
+.send {
+  margin-left: 16rpx;
+  width: 140rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  color: #fff;
+  background: linear-gradient(135deg, #2f6bff, #5b93ff);
+  border: none;
+}
+
+.send[disabled] {
+  opacity: 0.5;
+}
+
+.hint {
+  padding: 10rpx 0 18rpx;
+  text-align: center;
+  color: #62748c;
+  font-size: 20rpx;
+  background: #141c26;
+}

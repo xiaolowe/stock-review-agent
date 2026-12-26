@@ -7,5 +7,8 @@
 | [0003](0003-otel-trace-and-cache.md) | OpenTelemetry trace 与工具层 TTL 缓存 | Accepted |
 | [0004](0004-range-trend-tools.md) | 区间/趋势聚合放在工具层，不让模型自己算 | Accepted |
 | [0005](0005-static-chat-mvp.md) | 聊天页 MVP 用静态页面 + 单轮 /chat，不引入前端构建 | Accepted |
+| [0006](0006-douyin-miniprogram-skeleton.md) | 抖音小程序先做原生骨架，类目未定不提交 | Accepted |
+| [0007](0007-membership-codes-and-quota.md) | 会员用兑换码交付，额度只计未命中缓存的问题 | Accepted |
+| [0008](0008-douyin-cloud-migration.md) | 抖音云迁移采用模型适配 + 存储适配，本地开发路径不变 | Accepted |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。

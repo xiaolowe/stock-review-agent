@@ -1,0 +1,26 @@
+<view class="chat-page">
+  <scroll-view class="messages" scroll-y scroll-into-view="{{scrollTo}}" scroll-with-animation>
+    <view class="msg {{item.role}}" tt:for="{{messages}}" tt:key="index" id="m{{index}}">
+      <view class="avatar">{{item.role === 'user' ? '我' : '复'}}</view>
+      <view class="bubble {{item.role}}">
+        <text class="text">{{item.text}}</text>
+        <view class="steps" tt:if="{{item.steps.length}}">
+          <text class="step" tt:for="{{item.steps}}" tt:for-item="s" tt:key="s.tool">{{s.tool}} {{s.ok ? '✓' : '✗'}} {{s.latency_ms}}ms</text>
+        </view>
+        <view class="trace" tt:if="{{item.trace}}">{{item.trace}}</view>
+        <view class="quota" tt:if="{{item.quota}}">{{item.quota}}</view>
+      </view>
+    </view>
+    <view class="msg assistant" tt:if="{{sending}}" id="loading">
+      <view class="avatar">复</view>
+      <view class="bubble assistant">思考中…</view>
+    </view>
+    <view id="bottom" class="bottom"></view>
+  </scroll-view>
+
+  <view class="composer">
+    <input class="input" value="{{input}}" placeholder="例如：今天情绪怎么样？" bindinput="onInput" confirm-type="send" bindconfirm="send" disabled="{{sending}}" />
+    <button class="send" bindtap="send" disabled="{{sending}}">发送</button>
+  </view>
+  <view class="hint">数据复盘工具，不构成投资建议</view>
+</view>

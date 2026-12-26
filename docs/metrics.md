@@ -103,6 +103,12 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 | 2026-12-25 | 聊天页 MVP（静态页 + /chat + /chat/suggestions） | 端点 / 测试 | 无 | 48 条测试通过；首屏 6 个建议问题 | 无 key 返回 503 并提示配置；成功路径用浏览器打桩验收 |
 | 2026-12-25 | 真实单 Agent 基线（101 题金标，100 题可评） | 通过率/工具选择/数字覆盖/P95 | 49/49（旧 50 题集） | **100/100**；工具 90.4% 完全 / 98.8% 覆盖；数字覆盖 100%；P95 6.15s；694,737 tokens | 修复 4 类评测口径问题后达成（见失败案例 13） |
 | 2026-12-25 | 真实对话验收（DeepSeek） | 延迟 / 体验 | - | 单工具 1.5s、趋势 3.6s、筛选 4.0s、拒答 2.2s | 浏览器与 `/chat` 均验证；无 key 时 503 提示 |
+| 2026-12-26 | 抖音小程序原生骨架（首页/对话/我的） | 端侧入口 | 无 | 3 个页面；AppID 已配置；JS 语法检查通过；结构测试 3 条 | 类目与 AI 工具内测结果前不提交审核（ADR 0006） |
+| 2026-12-26 | 会员体系：openid 登录 / 兑换码 / 额度 / 缓存 | 端侧交付 | 无 | 免费 10、会员 50；缓存命中 2.36s → 11ms；60 条测试通过 | 未配置 AppSecret 时登录 503；`REQUIRE_AUTH` 默认关闭（ADR 0007） |
+| 2026-12-26 | 每日高频问题预生成 | 首屏成本 | 无 | 6 题 39,540 tokens；二次运行 0 token 全命中 | `python -m agent.precompute`；建议接在每日 16:05 后 |
+| 2026-12-26 | 运营后台接口（发码 / 用量） | 运营效率 | 无 | 批量生成、列表、按日用量；65 条测试通过 | 需 `ADMIN_TOKEN`；小程序回答显示剩余次数 |
+| 2026-12-26 | 模型适配层与容器化准备 | 平台迁移 | 无 | `LLM_PROVIDER` 切换 DeepSeek/doubao；70 条测试通过 | Dockerfile 基础镜像；迁移说明见 docs/deployment-douyin-cloud.md（ADR 0008） |
+| 2026-12-26 | 存储抽象与数据上云 | 平台迁移 | 无 | SQLite/MySQL 双后端；551 个文件 / 89.8MB 上传 1s、落地 0.5s，文件逐字节一致 | 账户/缓存/用量迁 MySQL；数据文件存 `data_files` 表并启动落地；72 条测试通过 |
 
 ## 六、待办
 
@@ -130,4 +136,12 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 - [ ] 多轮/模糊表述金标语料
 - [x] CI 回归门禁（compileall + pytest；有数据时 run.py + coverage.py）
 - [x] 聊天页 MVP：静态页 + `POST /chat` + `GET /chat/suggestions`
+- [x] 抖音小程序原生骨架（首页 / 对话 / 我的）
+- [x] 登录、兑换码、每日额度与回答缓存
+- [x] 每日高频问题预生成（6 题 / 39,540 tokens，二次 0 token）
+- [x] 运营后台接口：批量发码、码列表、按日用量
+- [x] 模型适配层（DeepSeek / doubao）与 Dockerfile
+- [x] 存储抽象（SQLite/MySQL）与数据文件上云（datastore）
+- [ ] 抖音云 MySQL 实例联调与每日触发器
+- [ ] 抖音「AI工具」内测结果与类目确认
 - [ ] 流式输出与多轮会话（依赖前端改造）

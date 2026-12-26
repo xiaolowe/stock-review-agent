@@ -1,0 +1,38 @@
+<view class="page">
+  <view class="hero">
+    <view class="title">舟衡复盘助手</view>
+    <view class="sub">数据截至 {{latestDay}} · 只读复盘 · 不构成投资建议</view>
+  </view>
+
+  <view class="card" tt:if="{{summary}}">
+    <view class="card-title">今日概览</view>
+    <view class="stats">
+      <view class="stat">
+        <text class="num">{{summary.sentiment.score}}</text>
+        <text class="label">{{summary.sentiment.label}}</text>
+      </view>
+      <view class="stat">
+        <text class="num">{{summary.ranking.total_limit_up}}</text>
+        <text class="label">涨停家数</text>
+      </view>
+      <view class="stat">
+        <text class="num">{{highest}}</text>
+        <text class="label">最高板</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">试试这样问</view>
+    <view class="chips">
+      <view class="chip" tt:for="{{questions}}" tt:key="*this" data-q="{{item}}" bindtap="ask">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="actions">
+    <button class="primary" bindtap="openChat">开始对话</button>
+    <button class="ghost" bindtap="openMe">我的</button>
+  </view>
+
+  <view class="foot">数据来自收盘快照；AI 生成内容仅供参考。</view>
+</view>

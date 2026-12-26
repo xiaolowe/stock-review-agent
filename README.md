@@ -85,6 +85,12 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
 | `POST /chat` | 单轮对话：`{"message": "..."}` |
+| `POST /auth/douyin` | 小程序 `tt.login` 的 code 换会话 token |
+| `GET /auth/me` | 当前用户、会员状态与今日额度 |
+| `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
+| `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
+| `GET /admin/codes` | 查看兑换码与使用状态 |
+| `GET /admin/usage?day=` | 按用户汇总请求、tokens、缓存命中 |
 
 `date` 缺省为最新交易日；格式错返回 422，日期无数据返回 404，数据文件缺失返回 503。所有端点只读。
 
@@ -98,10 +104,80 @@ QPS 176.8，P95 1.49s，成功率 100%。
 首屏会按最新交易日生成 6 个建议问题；回答下方展示工具调用（耗时/成功）、trace_id
 和 token 用量。页面是纯静态 HTML/CSS/JS（`agent/static/`），没有前端构建步骤。
 
-`POST /chat` 需要 DeepSeek key（同上）；未配置时页面会直接显示配置提示，
+`POST /chat` 需要模型 key（DeepSeek 或 doubao）；未配置时页面会直接显示配置提示，
 不会伪造回答。当前是单轮、非流式对话；多轮和流式留给后续阶段。
 
-## 单 Agent（DeepSeek）
+## 会员与额度
+
+- 免费用户 10 次/日、会员 50 次/日（`FREE_DAILY`、`MEMBER_DAILY` 可改）；
+- **只统计未命中缓存的请求**，同一问题同一天重复问不扣额度；
+- 兑换码 30 天有效、一码一用，用 `agent.accounts` 生成：
+
+```bash
+.venv/bin/python -c "from agent import accounts; print(accounts.create_codes(10, 30))"
+```
+
+- 抖音登录需要 AppSecret（`DOUYIN_APP_SECRET` 或 `~/.config/douyin/app_secret`）；
+- 公网部署时设置 `REQUIRE_AUTH=1`，匿名请求会被 401；
+- 账户与用量默认存 `data/app.db`；设置 `DATABASE_URL=mysql://...` 后自动改用 MySQL。
+
+本地默认 SQLite；抖音云用 MySQL 存账户，并把数据文件存进 MySQL、容器启动时落地：
+
+```bash
+python -m agent.datastore upload        # 把 data/ 下需要的 CSV 写入数据库
+python -m agent.datastore list          # 查看已存文件与大小
+DATA_FROM_MYSQL=1 uvicorn agent.api:app # 启动时自动 materialize
+```
+
+每天收盘后预生成首屏问题，命中缓存的请求不消耗 token：
+
+```bash
+.venv/bin/python -m agent.precompute
+```
+
+建议接在每日 16:05 的任务后面；重复运行只会补未缓存的问题（`--force` 可强制重算）。
+
+运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头：
+
+```bash
+curl -X POST http://127.0.0.1:8012/admin/codes \
+  -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"count": 10, "days": 30, "note": "2026-12"}'
+
+curl http://127.0.0.1:8012/admin/usage?day=20261226 \
+  -H "X-Admin-Token: $ADMIN_TOKEN"
+```
+
+## 抖音小程序（实验）
+
+`miniprogram/` 是原生抖音小程序骨架（首页 / 对话 / 我的），复用同一套
+`/chat`、`/auth/*` 与 `/tools/*` 接口；登录、额度和兑换码已接入，支付仍在抖音会员群完成。
+
+本地联调：
+
+1. 安装「抖音开发者工具」，导入 `miniprogram/` 目录；
+2. `project.config.json` 已写入 AppID；
+3. 启动后端：`.venv/bin/uvicorn agent.api:app --host 0.0.0.0 --port 8012`；
+4. 开发者工具关闭「合法域名校验」，模拟器直接访问 `http://127.0.0.1:8012`；
+   真机预览把 `miniprogram/app.js` 的 `apiBase` 改成电脑局域网 IP；
+5. 正式版需要 HTTPS + ICP 备案域名，并在控制台配置 request 合法域名。
+
+类目说明：抖音目前没有面向个人主体的股票/财经类目，AI 问答属于「AI工具」
+定向准入（需内测申请）；批下来之前不要在小程序里提供 AI 对话，见 ADR 0006。
+
+### 容器化（抖音云迁移）
+
+```bash
+docker build -t review-agent .
+docker run -p 8012:8012 \
+  -e LLM_PROVIDER=doubao -e DOUBAO_BASE_URL=... -e DOUBAO_API_KEY=... \
+  review-agent
+```
+
+镜像只包含代码，不包含数据；抖音云要求 MySQL 存储，迁移步骤见
+[docs/deployment-douyin-cloud.md](docs/deployment-douyin-cloud.md)（ADR 0008）。
+
+## 单 Agent（DeepSeek / doubao）
 
 ```bash
 export DEEPSEEK_API_KEY=sk-...        # 或写入 ~/.config/deepseek/api_key（chmod 600）
@@ -109,7 +185,8 @@ export DEEPSEEK_API_KEY=sk-...        # 或写入 ~/.config/deepseek/api_key（c
 .venv/bin/python -m agent.agent "机器人近 10 日有哪些成员？" --trace
 ```
 
-模型走 OpenAI 兼容的 `https://api.deepseek.com/v1`，默认 `deepseek-flash`；
+模型走 OpenAI 兼容接口，默认 DeepSeek `deepseek-flash`；设置 `LLM_PROVIDER=doubao`
+可切换到抖音云 doubao（`DOUBAO_BASE_URL`、`DOUBAO_API_KEY`、`DOUBAO_MODEL`）。
 可用 `DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL` 覆盖。Agent 只调用 `agent/tools.py`
 的只读工具，最多 4 步；达到上限后会禁用工具、强制基于已有结果回答。
 未接新闻/RAG，问到原因时会明确说明数据不足。
@@ -184,7 +261,8 @@ agent/
   api.py                FastAPI 工具端点（P1）
   schemas.py            Pydantic 请求/响应契约
   tool_specs.py         LLM function schema + 进程内调度
-  agent.py              DeepSeek 单 Agent 循环
+  agent.py              单 Agent 循环（DeepSeek / doubao）
+  llm.py                模型适配层（OpenAI 兼容）
   tracing.py            OpenTelemetry span（JSONL / OTLP）
   cli.py                命令行入口
   prompts.py            agent 系统提示

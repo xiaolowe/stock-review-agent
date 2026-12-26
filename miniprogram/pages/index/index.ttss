@@ -1,0 +1,7 @@
+.hero {
+  padding-top: 16rpx;
+}
+
+.chips .chip {
+  max-width: 100%;
+}

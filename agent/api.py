@@ -10,22 +10,29 @@ OpenAPI：
 
 边界：所有端点只读本地快照，不联网、不修改数据、不涉及交易。
 """
+import hmac
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from anyio import to_thread
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from opentelemetry.trace import Status, StatusCode
 
-from . import tools
+from . import accounts, suggestions, tools
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .tracing import span, trace_id
 from .schemas import (
+    AdminCodeListOut,
+    AdminCodesIn,
+    AdminCodesOut,
+    AdminUsageOut,
     BreadthOut,
     ChatIn,
     ChatOut,
@@ -33,10 +40,15 @@ from .schemas import (
     ExtremesOut,
     HealthOut,
     LadderOut,
+    LoginIn,
+    LoginOut,
+    MeOut,
     MembersOut,
     PersistenceOut,
     RankingDiffOut,
     RankingOut,
+    RedeemIn,
+    RedeemOut,
     RunLengthOut,
     ScreenOut,
     SentimentOut,
@@ -45,6 +57,7 @@ from .schemas import (
     SuggestionsOut,
     SummaryOut,
     ThemeSeriesOut,
+    UserOut,
 )
 
 
@@ -57,6 +70,16 @@ def _warm_caches():
 async def lifespan(_app):
     # 同步端点默认只有 40 个线程；压测 100 并发时会排队。
     to_thread.current_default_thread_limiter().total_tokens = 200
+    # 抖音云：数据文件存在 MySQL，启动时落地到本地 data/
+    try:
+        from . import datastore
+        result = datastore.materialize_if_configured()
+        if result:
+            print(f"[data] materialized {result['files']} files "
+                  f"({result['bytes']} bytes) -> {result['target']}",
+                  flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f'[data] materialize failed: {exc}', flush=True)
     # 多 worker 时每个进程都要建自己的缓存，否则首轮请求会重复算。
     try:
         await to_thread.run_sync(_warm_caches)
@@ -123,6 +146,65 @@ def _resolve_day(date: str) -> str:
 
 
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
+DOUYIN_APPID = os.environ.get('DOUYIN_APPID', 'tt53ec2551cda4fb7701')
+REQUIRE_AUTH = os.environ.get('REQUIRE_AUTH', '0') == '1'
+
+
+def _douyin_secret():
+    secret = (os.environ.get('DOUYIN_APP_SECRET') or '').strip()
+    if secret:
+        return secret
+    path = Path(os.environ.get('DOUYIN_APP_SECRET_FILE',
+                               '~/.config/douyin/app_secret')).expanduser()
+    if path.exists():
+        secret = path.read_text(encoding='utf-8').strip()
+        if secret:
+            return secret
+    raise RuntimeError('未配置抖音 AppSecret：设置 DOUYIN_APP_SECRET '
+                       '或写入 ~/.config/douyin/app_secret')
+
+
+def _douyin_openid(code):
+    secret = _douyin_secret()
+    resp = httpx.post(
+        'https://developer.toutiao.com/api/apps/v2/jscode2session',
+        json={'appid': DOUYIN_APPID, 'secret': secret, 'code': code},
+        timeout=10)
+    data = resp.json()
+    payload = data.get('data') or {}
+    if data.get('err_no') not in (0, None) or not payload.get('openid'):
+        raise RuntimeError(data.get('err_tips') or data.get('errmsg')
+                           or '抖音登录失败')
+    return payload['openid']
+
+
+def _token(request):
+    auth = request.headers.get('authorization') or ''
+    if auth.lower().startswith('bearer '):
+        return auth[7:].strip()
+    return (request.headers.get('x-user-token') or '').strip()
+
+
+def _user_out(user):
+    return {'id': user['id'], 'openid': user['openid'],
+            'membership_until': user.get('membership_until') or '',
+            'member': accounts.is_member(user)}
+
+
+def _require_user(request):
+    user = accounts.user_by_token(_token(request))
+    if not user:
+        raise HTTPException(status_code=401, detail='请先登录')
+    return user
+
+
+def _require_admin(request):
+    expected = (os.environ.get('ADMIN_TOKEN') or '').strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail='未配置 ADMIN_TOKEN')
+    given = (request.headers.get('x-admin-token') or '').strip()
+    if not hmac.compare_digest(given, expected):
+        raise HTTPException(status_code=401, detail='管理令牌错误')
 
 
 @app.get('/', include_in_schema=False)
@@ -343,46 +425,122 @@ def get_persistence(
     return out
 
 
+@app.post('/auth/douyin', response_model=LoginOut, tags=['auth'])
+def auth_douyin(body: LoginIn):
+    """小程序 tt.login 的 code 换 openid，签发会话 token。"""
+    try:
+        openid = _douyin_openid(body.code)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f'抖音登录失败：{exc}')
+    token, user = accounts.login(openid)
+    return {'token': token, 'user': _user_out(user),
+            'quota': accounts.quota(user)}
+
+
+@app.get('/auth/me', response_model=MeOut, tags=['auth'])
+def auth_me(request: Request):
+    user = _require_user(request)
+    return {'user': _user_out(user), 'quota': accounts.quota(user)}
+
+
+@app.post('/auth/redeem', response_model=RedeemOut, tags=['auth'])
+def auth_redeem(body: RedeemIn, request: Request):
+    user = _require_user(request)
+    until, err = accounts.redeem(body.code, user)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    user = accounts.user_by_id(user['id'])
+    return {'membership_until': until, 'member': True,
+            'quota': accounts.quota(user), 'message': '兑换成功'}
+
+
+@app.post('/admin/codes', response_model=AdminCodesOut, tags=['admin'])
+def admin_create_codes(body: AdminCodesIn, request: Request):
+    """批量生成兑换码（需要 X-Admin-Token）。"""
+    _require_admin(request)
+    return {'codes': accounts.create_codes(body.count, body.days, body.note)}
+
+
+@app.get('/admin/codes', response_model=AdminCodeListOut, tags=['admin'])
+def admin_list_codes(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=500, description='返回条数')] = 100,
+):
+    """查看最近生成的兑换码与使用状态。"""
+    _require_admin(request)
+    return {'codes': accounts.list_codes(limit)}
+
+
+@app.get('/admin/usage', response_model=AdminUsageOut, tags=['admin'])
+def admin_usage(request: Request, day: str = ''):
+    """按用户汇总某日的请求、tokens 和缓存命中。"""
+    _require_admin(request)
+    d = day or accounts.today()
+    rows = accounts.usage_summary(d)
+    return {'day': d, 'rows': rows,
+            'total_requests': sum(int(r['n'] or 0) for r in rows),
+            'total_tokens': sum(int(r['tokens'] or 0) for r in rows),
+            'cache_hits': sum(int(r['cached'] or 0) for r in rows)}
+
+
 @app.get('/chat/suggestions', response_model=SuggestionsOut, tags=['agent'])
 def chat_suggestions():
     """按最新交易日数据生成首屏可问的问题。"""
-    day = tools.latest_day()
-    human = f'{day[:4]}-{day[4:6]}-{day[6:]}'
-    s = tools.sentiment(day)
-    r = tools.ranking(day)
-    l = tools.ladder(day)
-    questions = []
-    if s:
-        questions.append(f'{human} 的情绪温度是多少，处于什么档位？')
-    if r.get('themes'):
-        questions.append(f'{human} 涨停最多的题材是哪个？')
-    if l.get('levels'):
-        questions.append(f'{human} 连板天梯最高几板，是谁？')
-    questions += [
-        '最近 5 个交易日的情绪趋势如何？',
-        '这两个月最冷的 5 天是哪几天？',
-        f'近 20 日「机器人」涨停家数走势如何？',
-    ]
-    return {'latest_day': day, 'questions': questions[:6]}
+    return suggestions.build()
 
 
 @app.post('/chat', response_model=ChatOut, tags=['agent'])
-def chat(body: ChatIn):
-    """单轮对话：模型只调用只读工具，数字全部来自工具结果。"""
+def chat(body: ChatIn, request: Request):
+    """单轮对话：先查缓存与额度，再调用只读工具；数字全部来自工具结果。"""
+    user = accounts.user_by_token(_token(request))
+    if REQUIRE_AUTH and not user:
+        raise HTTPException(status_code=401, detail='请先登录')
+    try:
+        day = tools.latest_day()
+    except Exception:  # 无数据环境（CI）仍允许跑契约测试
+        day = ''
+
+    cached = accounts.cache_get(body.message, day)
+    if cached:
+        if user:
+            accounts.log_usage(user['id'], body.message, 0, True, 0)
+        return {'answer': cached['answer'], 'steps': cached['steps'],
+                'usage': cached['usage'], 'model': 'cache',
+                'trace_id': None, 'fallback': False, 'cached': True,
+                'quota': accounts.quota(user) if user else None}
+
+    if user:
+        q = accounts.quota(user)
+        if q['remaining'] <= 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f'今日额度已用完（{q["limit"]} 次），明天再来或升级会员')
+
     try:
         agent_api_key()
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+    started = time.perf_counter()
     try:
         out = agent_run(body.message.strip(), max_steps=body.max_steps)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f'Agent 调用失败：{exc}')
+    elapsed = (time.perf_counter() - started) * 1000
     steps = [{k: t.get(k) for k in
               ('step', 'tool', 'ok', 'latency_ms', 'error')}
              for t in out.get('trace') or []]
-    return {'answer': out.get('answer') or '', 'steps': steps,
-            'usage': out.get('usage') or {}, 'model': out.get('model') or '',
+    answer = out.get('answer') or ''
+    usage = out.get('usage') or {}
+    if not out.get('fallback'):
+        accounts.cache_put(body.message, day, answer, steps, usage)
+    accounts.log_usage(user['id'] if user else None, body.message,
+                       usage.get('total_tokens', 0), False, elapsed)
+    return {'answer': answer, 'steps': steps, 'usage': usage,
+            'model': out.get('model') or '',
             'trace_id': out.get('trace_id'),
-            'fallback': bool(out.get('fallback'))}
+            'fallback': bool(out.get('fallback')), 'cached': False,
+            'quota': accounts.quota(user) if user else None}

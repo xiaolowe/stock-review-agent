@@ -5,3 +5,4 @@ opentelemetry-sdk>=1.27
 opentelemetry-exporter-otlp-proto-http>=1.27
 pydantic>=2.7
 uvicorn[standard]>=0.30
+pymysql>=1.1
