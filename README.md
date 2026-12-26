@@ -85,6 +85,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/breaks?date=&theme=&min_opens=` | 炸板池：家数、炸板率、开板次数排序 |
 | `GET /tools/auction?date=` | 集合竞价概览：高开占比、平均涨幅、竞价涨停家数 |
 | `GET /tools/conditional?metric=&op=&value=&target=&days=&end=` | 历史同条件统计：满足条件后次日的分布 |
+| `GET /tools/reasons?date=&top=&min_count=` | 涨停原因词频（按 +、/ 拆分标签；`min_count` 过滤个股专属标签） |
+| `GET /tools/theme_compare?theme_a=&theme_b=&days=&end=` | 两个题材横向对比 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -356,6 +358,21 @@ tests/                  工具契约测试
 theme_dict.json         自动学到的题材
 theme_synonyms.json     自动归并的同义词
 ```
+
+## 题材别名
+
+工具匹配题材时先查别名表，来源三处、可叠加：
+
+1. 内置关键词表：`core/theme_rank_v1.py` 的 `THEMES`（36 组 / 663 个关键词，
+   取数项目的 `题材关键词表.md` 就是由它生成）；
+2. `theme_synonyms.json`（标签 → 题材，管线自动学习）；
+3. `theme_dict.json`（题材 → 额外关键词，管线自动学习）。
+
+**关键词表以取数项目为准**：要改只改 `a-share-theme-review`，agent 不维护副本——本地的 `core/` 由 `sync_shared.py` 每日同步，云端是直连 `/opt/stock-video/core` 的软链。后两份由取数项目维护并持续扩充，学到的新说法优先级高于内置表；agent 只读，
+从数据目录的上级读取（本地是 `a-share-theme-review/`，云端是 `/opt/stock-video/`），
+改完 5 分钟内生效；仓库里不再保留副本，避免两份来源漂移。
+云端没有取数项目时，靠数据包带上学习增量：`daily_run` 会把这两份 JSON 复制到 `data/theme/`，`agent.datastore` 的 `theme/*.json` 规则随数据上传到 MySQL、容器启动落盘；内置的 663 个关键词随镜像里的 `core/theme_rank_v1.py` 走。文件缺失时别名为空，只影响别名匹配。
+这样「AI Agent」「人形机器人」这类说法能落到已有题材上，而不是直接报「没数据」。
 
 ## 共享代码主源
 

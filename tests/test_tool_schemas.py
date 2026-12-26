@@ -15,7 +15,7 @@ EXPECTED_TOOLS = {
     'get_extremes', 'get_stats', 'get_theme_series', 'get_screen',
     'get_ranking_diff', 'get_run_length', 'get_persistence',
     'get_premium', 'get_stock_profile', 'get_breaks', 'get_auction',
-    'get_conditional',
+    'get_conditional', 'get_reasons', 'get_theme_compare',
 }
 
 

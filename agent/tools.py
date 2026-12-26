@@ -7,12 +7,13 @@ so answers are reproducible and can always be traced back to a date. The only
 possible write is refreshing `data/stock_names.json` (a name cache).
 """
 import csv
+import json
 import os
 import re
 import sys
 import threading
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import mean, median
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +87,59 @@ def _norm_theme(value):
                    if ch not in ' /／·-—_').lower()
 
 
+# data 常是软链（云端链到 /opt/stock-video/data），别名表要和数据同源
+THEME_BASE = os.path.dirname(os.path.realpath(DATA))
+
+
+def _read_theme_file(name):
+    """按顺序找：data/<name> → data/theme/<name> → 数据项目根/<name>。
+    云端没有数据项目，靠 datastore 把 theme/*.json 随数据包落盘。"""
+    for path in (os.path.join(DATA, name),
+                 os.path.join(DATA, 'theme', name),
+                 os.path.join(THEME_BASE, name)):
+        try:
+            with open(path, encoding='utf-8') as f:
+                return json.load(f) or {}
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+def theme_aliases():
+    """题材别名表：theme_synonyms（标签→题材）+ theme_dict（题材→关键词）。"""
+    def build():
+        aliases = {}
+        for raw, target in _read_theme_file('theme_synonyms.json').items():
+            key, value = _norm_theme(raw), str(target or '').strip()
+            if key and value:
+                aliases[key] = value
+        for theme, words in _read_theme_file('theme_dict.json').items():
+            name = str(theme or '').strip()
+            if not name:
+                continue
+            aliases.setdefault(_norm_theme(name), name)
+            for word in words or []:
+                key = _norm_theme(str(word))
+                if key:
+                    aliases.setdefault(key, name)
+        # 内置关键词表（theme_rank_v1.THEMES，36 组 663 个关键词）：
+        # 只在没有学到别名时兜底，保证管线里登记过的说法都能命中
+        try:
+            from theme_rank_v1 import THEMES as builtin
+        except Exception:  # noqa: BLE001
+            builtin = ()
+        for name, words in builtin:
+            if not name:
+                continue
+            aliases.setdefault(_norm_theme(name), name)
+            for word in words or []:
+                key = _norm_theme(str(word))
+                if key:
+                    aliases.setdefault(key, name)
+        return aliases
+    return _cached(('theme_aliases',), build)
+
+
 def _match_theme(query, themes):
     q = _norm_theme(query)
     if not q:
@@ -93,6 +147,13 @@ def _match_theme(query, themes):
     for theme in themes:
         if _norm_theme(theme) == q:
             return theme
+    # 别名：theme_synonyms / theme_dict 里登记过的说法（如「AI Agent」）
+    alias = theme_aliases().get(q)
+    if alias:
+        want = _norm_theme(alias)
+        for theme in themes:
+            if _norm_theme(theme) == want:
+                return theme
     candidates = [t for t in themes
                   if q in _norm_theme(t) or _norm_theme(t) in q]
     return candidates[0] if len(candidates) == 1 else None
@@ -588,6 +649,63 @@ def data_health():
                           if f.endswith('.csv'))
     files['auction_day'] = auctions[-1] if auctions else ''
     return {'latest_day': latest, 'lag_days': lag, 'files': files}
+
+
+def reasons(day='', top=10, min_count=1):
+    """当日涨停原因的词频：把「涨停原因」按 + 、 ， / 拆成标签统计。"""
+    day = _day(day)
+    rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+    if not rows:
+        raise ValueError(f'{day} 没有涨停股')
+    counts = Counter()
+    examples = defaultdict(list)
+    for row in rows:
+        raw = row.get('涨停原因') or ''
+        for tag in re.split(r'[+＋、,，/]', raw):
+            tag = tag.strip()
+            if len(tag) < 2:
+                continue
+            counts[tag] += 1
+            if len(examples[tag]) < 3:
+                examples[tag].append(row.get('名称') or row['代码'])
+    floor = max(1, int(min_count or 1))
+    tags = []
+    for tag, count in counts.most_common():
+        if count < floor:
+            continue
+        tags.append({'tag': tag, 'count': count, 'stocks': examples[tag]})
+        if len(tags) >= int(top or 10):
+            break
+    return {'date': day, 'n': len(rows),
+            'tag_total': sum(counts.values()),
+            'tag_unique': len(counts),
+            'min_count': floor,
+            'tags': tags}
+
+
+def compare_themes(first, second, days=10, end=''):
+    """两个题材的横向对比：涨停家数、均值、最高板、最好的一天。"""
+    days = max(2, min(int(days or 10), 120))
+    out = []
+    window = None
+    for query in (first, second):
+        ts = theme_series(str(query or '').strip(), end=end, days=days)
+        if not ts or not ts.get('points'):
+            raise ValueError(f'「{query}」在最近 {days} 个交易日没有数据')
+        window = window or (ts['start'], ts['end'])
+        counts = [p['value'] for p in ts['points']]
+        best = max(ts['points'], key=lambda p: (p['value'], p['date']))
+        out.append({
+            'theme': ts['theme'],
+            'total': sum(counts),
+            'avg': round(mean(counts), 1),
+            'max_boards': max((p.get('max_board') or 0) for p in ts['points']),
+            'best_day': best['date'],
+            'best_count': best['value'],
+            'counts': counts,
+        })
+    return {'start': window[0], 'end': window[1], 'days': len(out[0]['counts']),
+            'themes': out}
 
 
 def metric_name(value=''):

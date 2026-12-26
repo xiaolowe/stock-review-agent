@@ -66,6 +66,13 @@ docker run -p 8012:8012 \
 4. 开启外网访问，允许容器访问腾讯云数据接口；在访问控制里限制来源；
 5. 小程序后台配置 request 合法域名（抖音云分配的域名）。
 
+### 5.5 题材关键词表
+
+- 内置 36 组 / 663 个关键词在 `core/theme_rank_v1.py`，随镜像一起走，无需额外处理；
+- 管线学习到的 `theme_dict.json` / `theme_synonyms.json` 由取数项目复制到 `data/theme/`，
+  走 `agent.datastore upload`（规则 `theme/*.json`）存进 MySQL，容器启动时落盘；
+- agent 读取顺序：`data/` → `data/theme/` → 数据目录上级，缺文件时别名匹配降级为空。
+
 ### 6. 观测
 
 - 容器日志输出到 stdout（云日志采集）；

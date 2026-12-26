@@ -56,6 +56,7 @@ from .schemas import (
     PremiumOut,
     RankingDiffOut,
     RankingOut,
+    ReasonsOut,
     RedeemIn,
     RedeemOut,
     RunLengthOut,
@@ -67,6 +68,7 @@ from .schemas import (
     SuggestionsOut,
     TraceOut,
     SummaryOut,
+    ThemeCompareOut,
     ThemeSeriesOut,
     UserOut,
 )
@@ -439,6 +441,39 @@ def get_premium(
     """涨停次日表现：次日涨跌幅、上涨占比、晋级率。"""
     try:
         return tools.premium(_resolve_day(date) if date else '', theme, top)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/reasons', response_model=ReasonsOut,
+         operation_id='get_reasons', tags=['tools'])
+def get_reasons(
+    date: DateQuery = '',
+    top: Annotated[int, Query(ge=1, le=30,
+                              description='返回前几个标签')] = 10,
+    min_count: Annotated[int, Query(ge=1, le=50,
+                                    description='最少出现次数')] = 1,
+):
+    """当日涨停原因词频。"""
+    try:
+        return tools.reasons(_resolve_day(date), top, min_count)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/theme_compare', response_model=ThemeCompareOut,
+         operation_id='get_theme_compare', tags=['tools'])
+def get_theme_compare(
+    theme_a: Annotated[str, Query(min_length=1, description='第一个题材')],
+    theme_b: Annotated[str, Query(min_length=1, description='第二个题材')],
+    days: Annotated[int, Query(ge=2, le=120,
+                               description='比较最近 N 个交易日')] = 10,
+    end: DateQuery = '',
+):
+    """两个题材横向对比。"""
+    try:
+        return tools.compare_themes(theme_a, theme_b, days,
+                                    _resolve_day(end) if end else '')
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

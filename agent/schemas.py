@@ -164,6 +164,38 @@ class ScreenOut(BaseModel):
     stocks: list[ScreenStock]
 
 
+class ReasonTag(BaseModel):
+    tag: str
+    count: int
+    stocks: list[str]
+
+
+class ReasonsOut(BaseModel):
+    date: str
+    n: int = Field(description='当日涨停家数')
+    tag_total: int = Field(description='标签出现总次数')
+    tag_unique: int = Field(default=0, description='去重后的标签数')
+    min_count: int = Field(default=1, description='过滤阈值')
+    tags: list[ReasonTag]
+
+
+class ThemeCompareItem(BaseModel):
+    theme: str
+    total: int = Field(description='区间涨停家数总和')
+    avg: float
+    max_boards: int
+    best_day: str
+    best_count: int
+    counts: list[int]
+
+
+class ThemeCompareOut(BaseModel):
+    start: str
+    end: str
+    days: int
+    themes: list[ThemeCompareItem]
+
+
 class ConditionalExample(BaseModel):
     date: str = Field(description='满足条件的交易日')
     value: float = Field(description='条件指标当日值')

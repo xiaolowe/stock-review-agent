@@ -13,7 +13,6 @@ COPY agent ./agent
 COPY core ./core
 COPY fetch ./fetch
 COPY analysis ./analysis
-COPY theme_dict.json theme_synonyms.json ./
 
 RUN mkdir -p data
 

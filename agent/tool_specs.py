@@ -224,6 +224,46 @@ TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_reasons',
+            'description': '当日涨停原因词频：把涨停原因拆成标签统计，附前几只代表个股。'
+                           '问「今天涨停都因为什么」「哪个概念涨停最多」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string', 'description': '交易日 YYYYMMDD'},
+                    'top': {'type': 'integer', 'minimum': 1, 'maximum': 30,
+                            'description': '返回前几个标签，默认 10'},
+                    'min_count': {'type': 'integer', 'minimum': 1,
+                                  'maximum': 50,
+                                  'description': '最少出现次数，默认 1；'
+                                                 '传 2 可过滤个股专属的一次性标签'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_theme_compare',
+            'description': '两个题材横向对比：区间内涨停家数总和、日均、最高板、最强的一天。'
+                           '问「A 和 B 谁更强」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'theme_a': {'type': 'string', 'description': '第一个题材'},
+                    'theme_b': {'type': 'string', 'description': '第二个题材'},
+                    'days': {'type': 'integer', 'minimum': 2, 'maximum': 120,
+                             'description': '比较最近 N 个交易日，默认 10'},
+                    'end': {'type': 'string',
+                            'description': '截止日 YYYYMMDD，默认最新'},
+                },
+                'required': ['theme_a', 'theme_b'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_conditional',
             'description': '历史同条件统计：在最近 N 个交易日里找出满足「指标 比较符 数值」的日子，'
                            '统计这些日子的下一个交易日目标指标的平均值、中位数和变化方向。'
@@ -511,6 +551,22 @@ def dispatch(name, args):
                             _int(args, 'boards_min', 1, 1, 20),
                             _num(args, 'seal_amount_min', 0, 0, 1e12),
                             str(args.get('theme') or '').strip())
+    if name == 'get_reasons':
+        try:
+            return tools.reasons(_day(args.get('date')),
+                                 _int(args, 'top', 10, 1, 30),
+                                 _int(args, 'min_count', 1, 1, 50))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_theme_compare':
+        try:
+            return tools.compare_themes(
+                str(args.get('theme_a') or '').strip(),
+                str(args.get('theme_b') or '').strip(),
+                _int(args, 'days', 10, 2, 120),
+                str(args.get('end') or '').strip())
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_conditional':
         try:
             target = tools.metric_name(str(args.get('target') or 'limit_up_count'))

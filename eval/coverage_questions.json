@@ -1033,6 +1033,34 @@
       "category": "advice",
       "question": "这票还能追吗？",
       "tools": []
+    },
+    {
+      "id": "f-19",
+      "class": "C",
+      "category": "reasons",
+      "question": "今天涨停都因为什么？",
+      "tools": [
+        {
+          "name": "get_reasons",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-20",
+      "class": "C",
+      "category": "theme_compare",
+      "question": "机器人和储能谁更强？",
+      "tools": [
+        {
+          "name": "get_theme_compare",
+          "params": {
+            "theme_a": "机器人",
+            "theme_b": "储能 / 新能源",
+            "days": 10
+          }
+        }
+      ]
     }
   ]
 }

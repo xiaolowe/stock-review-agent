@@ -485,6 +485,24 @@ def main():
                'target': 'limit_up_count', 'days': 250, 'end': '20261225'},
               [check('n', cond['n']), check('next_mean', cond['next_mean'])])]))
 
+    rs = tools.reasons('20261225')
+    questions.append(q(
+        'reason-01', 'reasons', '2026-12-25 涨停股主要因为什么？',
+        [step('get_reasons', '/tools/reasons', {'date': '20261225'},
+              [check('tags.0.tag', rs['tags'][0]['tag']),
+               check('n', rs['n'])])]))
+
+    cmp5 = tools.compare_themes('机器人', '储能 / 新能源', days=5,
+                                end='20261225')
+    questions.append(q(
+        'cmp-01', 'theme_compare',
+        '机器人 和 储能/新能源 最近 5 个交易日谁更强？',
+        [step('get_theme_compare', '/tools/theme_compare',
+              {'theme_a': '机器人', 'theme_b': '储能 / 新能源',
+               'days': 5, 'end': '20261225'},
+              [check('themes.0.total', cmp5['themes'][0]['total']),
+               check('themes.1.total', cmp5['themes'][1]['total'])])]))
+
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,

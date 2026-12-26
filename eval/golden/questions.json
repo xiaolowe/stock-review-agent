@@ -2927,6 +2927,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reason-01",
+      "category": "reasons",
+      "question": "2026-12-25 涨停股主要因为什么？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_reasons",
+          "path": "/tools/reasons",
+          "params": {
+            "date": "20261225"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "tags.0.tag",
+              "value": "AI安全"
+            },
+            {
+              "path": "n",
+              "value": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cmp-01",
+      "category": "theme_compare",
+      "question": "机器人 和 储能/新能源 最近 5 个交易日谁更强？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_compare",
+          "path": "/tools/theme_compare",
+          "params": {
+            "theme_a": "机器人",
+            "theme_b": "储能 / 新能源",
+            "days": 5,
+            "end": "20261225"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "themes.0.total",
+              "value": 62
+            },
+            {
+              "path": "themes.1.total",
+              "value": 12
+            }
+          ]
+        }
+      ]
     }
   ]
 }
