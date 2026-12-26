@@ -106,9 +106,9 @@ def _read_theme_file(name):
 
 
 def _theme_core():
-    """取数项目的归类核心（core/theme_rank_v1.py）；缺失时退回本地简化实现。"""
+    """取数项目的归类核心（core/theme_rank.py）；缺失时退回本地简化实现。"""
     try:
-        import theme_rank_v1 as tr
+        import theme_rank as tr
     except Exception:  # noqa: BLE001
         return None
     return tr
@@ -119,7 +119,7 @@ def _theme_keyword_groups():
     def build():
         groups = []
         try:
-            from theme_rank_v1 import THEMES as builtin
+            from theme_rank import THEMES as builtin
             groups.extend([(name, tuple(words or ())) for name, words in builtin])
         except Exception:  # noqa: BLE001
             pass
@@ -142,7 +142,7 @@ def theme_aliases():
     def build():
         aliases = {}
         try:
-            from theme_rank_v1 import THEMES as builtin
+            from theme_rank import THEMES as builtin
         except Exception:  # noqa: BLE001
             builtin = ()
         valid = {}

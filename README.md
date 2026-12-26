@@ -328,7 +328,7 @@ GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据�
 
 ```text
 core/
-  theme_rank_v1.py      题材归类（关键词表 + 自动学习）
+  theme_rank.py      题材归类（关键词表 + 自动学习）
   sentiment_util.py     情绪温度
   stock_names.py        最新名称缓存（剔除 ST/退市用）
 fetch/
@@ -363,12 +363,12 @@ theme_synonyms.json     自动归并的同义词
 
 工具匹配题材时先查别名表，来源三处、可叠加：
 
-1. 内置关键词表：`core/theme_rank_v1.py` 的 `THEMES`（36 组 / 663 个关键词，
+1. 内置关键词表：`core/theme_rank.py` 的 `THEMES`（36 组 / 663 个关键词，
    取数项目的 `题材关键词表.md` 就是由它生成）；
 2. `theme_synonyms.json`（标签 → 题材，管线自动学习）；
 3. `theme_dict.json`（题材 → 额外关键词，管线自动学习）。
 
-匹配规则与取数项目的 `theme_rank_v1.py` 对齐：标签只按 `+` 拆（引号内不拆、清零宽字符）、显式钉住的歧义标签优先（光伏硅片→光伏）、关键词按子串命中并按内置表顺序取第一个。
+匹配规则与取数项目的 `theme_rank.py` 对齐：标签只按 `+` 拆（引号内不拆、清零宽字符）、显式钉住的歧义标签优先（光伏硅片→光伏）、关键词按子串命中并按内置表顺序取第一个。
 
 两种表的主源不同，别搞混：
 
@@ -377,7 +377,7 @@ theme_synonyms.json     自动归并的同义词
 `tests/test_shared_sync.py` 会在本地比对 13 个共享文件的哈希，只改一边测试就会失败。后两份由取数项目维护并持续扩充。合并规则：**内置表优先**，学习别名只补缺；且学习别名的目标题材必须真实存在（内置 36 组或快照里出现过的主题材），题材改名会自动对齐：「百货 / 消费」→「消费 / 百货」按换序归一，「人形机器人」这类旧题材名如果已是某题材的关键词，就落到该题材（→ 机器人），否则丢弃——历史上自动学习写出过 ASIC定制→百货 / 消费 这类错误映射。agent 只读，
 从数据目录的上级读取（本地是 `a-share-theme-review/`，云端是 `/opt/stock-video/`），
 改完 5 分钟内生效；仓库里不再保留副本，避免两份来源漂移。
-云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目根读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词随镜像里的 `core/theme_rank_v1.py` 走。文件缺失时别名为空，只影响别名匹配。
+云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目根读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词随镜像里的 `core/theme_rank.py` 走。文件缺失时别名为空，只影响别名匹配。
 这样「AI Agent」「人形机器人」这类说法能落到已有题材上，而不是直接报「没数据」。
 
 ## 共享代码主源
@@ -385,7 +385,7 @@ theme_synonyms.json     自动归并的同义词
 本仓库是**共享代码主源**。下面这些两边都要用的确定性模块只在这里改：
 
 ```text
-core/      theme_rank_v1.py · sentiment_util.py · stock_names.py
+core/      theme_rank.py · sentiment_util.py · stock_names.py
 fetch/     snapshot.py · fuyao_sentiment.py · money_flow.py ·
            break_snapshot.py · auction_snapshot.py
 analysis/  theme_breadth.py · intraday_events.py ·

@@ -21,7 +21,7 @@ import datetime
 import os
 import sys
 
-import theme_rank_v1 as T
+import theme_rank as T
 
 HERE = ROOT
 DATA_DIR = os.path.join(HERE, 'data')

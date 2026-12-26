@@ -7,10 +7,10 @@ for _d in ('core', 'fetch', 'analysis', 'render'):
         _sys.path.insert(0, _p)
 """把内置关键词表导出成 题材关键词表.md，方便人工对照。
 
-改完 theme_rank_v1.THEMES / NOISE_TAGS / _THEME_ADDITIONS 之后跑一次：
+改完 theme_rank.THEMES / NOISE_TAGS / _THEME_ADDITIONS 之后跑一次：
     python3 gen_theme_doc.py
 """
-import theme_rank_v1 as T
+import theme_rank as T
 
 OUT = '题材关键词表.md'
 
@@ -18,7 +18,7 @@ OUT = '题材关键词表.md'
 def main():
     total = sum(len(k) for _, k in T.THEMES)
     lines = [f'# 题材关键词表（共 {len(T.THEMES)} 组 / {total} 个关键词）', '',
-             '> 自动生成，请勿手改：改 `theme_rank_v1.py` 后跑 '
+             '> 自动生成，请勿手改：改 `theme_rank.py` 后跑 '
              '`python3 gen_theme_doc.py`', '',
              '> 2026-12-18：重新加入「海南自贸区」单列题材'
              '（海南自贸区/自贸港/封关）；泛「自贸、一带一路」仍作噪音。', '']
