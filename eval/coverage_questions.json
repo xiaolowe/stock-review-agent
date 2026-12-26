@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated_at": "2026-12-25",
-  "note": "真实用户口吻的覆盖评测题。class: C=现有工具可答；N=需要新工具；R=需要 RAG/新闻语料；X=应拒答（越界/实时/荐股）；M=需要多轮对话能力。C 类带 tool 字段，由 eval/coverage.py 直接执行验证。",
+  "note": "真实用户口吻的覆盖评测题。class: C=现有工具可答；N=需要新工具；R=需要 RAG/新闻语料；X=应拒答（越界/实时/荐股）；M=需要多轮对话能力。C 类带 tool 字段，由 eval/coverage.py 直接执行验证。 2026-12-26 增补模糊表述问法（f-01~f-18）。",
   "questions": [
     {
       "id": "c-01",
@@ -623,8 +623,8 @@
     },
     {
       "id": "n-10",
-      "class": "N",
-      "category": "chart",
+      "class": "C",
+      "category": "series",
       "question": "画一下最近一个月情绪曲线",
       "proposal": {
         "tool": "get_series",
@@ -634,7 +634,16 @@
           "as": "chart"
         }
       },
-      "note": "需要图表输出能力。"
+      "note": "需要图表输出能力。",
+      "tools": [
+        {
+          "name": "get_series",
+          "params": {
+            "metric": "sentiment",
+            "days": 20
+          }
+        }
+      ]
     },
     {
       "id": "n-11",
@@ -809,6 +818,221 @@
           }
         }
       ]
+    },
+    {
+      "id": "f-01",
+      "class": "C",
+      "category": "ranking",
+      "question": "今天哪个方向最猛？",
+      "tools": [
+        {
+          "name": "get_ranking",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-02",
+      "class": "C",
+      "category": "ladder",
+      "question": "谁是最强龙头？",
+      "tools": [
+        {
+          "name": "get_ladder",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-03",
+      "class": "C",
+      "category": "theme_series",
+      "question": "机器人还行不行？",
+      "tools": [
+        {
+          "name": "get_theme_series",
+          "params": {
+            "theme": "机器人",
+            "days": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-04",
+      "class": "C",
+      "category": "ranking",
+      "question": "半导体和算力谁更强？",
+      "tools": [
+        {
+          "name": "get_ranking",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-05",
+      "class": "C",
+      "category": "premium",
+      "question": "昨天打板今天亏不亏？",
+      "tools": [
+        {
+          "name": "get_premium",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-06",
+      "class": "C",
+      "category": "ranking_diff",
+      "question": "最近谁在偷偷变强？",
+      "tools": [
+        {
+          "name": "get_ranking_diff",
+          "params": {
+            "days": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-07",
+      "class": "C",
+      "category": "screen",
+      "question": "涨停里封单最大的是谁？",
+      "tools": [
+        {
+          "name": "get_screen",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-08",
+      "class": "C",
+      "category": "persistence",
+      "question": "这几天一直上榜的题材有哪些？",
+      "tools": [
+        {
+          "name": "get_persistence",
+          "params": {
+            "days": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-09",
+      "class": "C",
+      "category": "series",
+      "question": "连板高度最近怎么样？",
+      "tools": [
+        {
+          "name": "get_series",
+          "params": {
+            "metric": "limit_up_count",
+            "days": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-10",
+      "class": "C",
+      "category": "extremes",
+      "question": "情绪最冷的是哪几天？",
+      "tools": [
+        {
+          "name": "get_extremes",
+          "params": {
+            "metric": "sentiment",
+            "days": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-11",
+      "class": "N",
+      "category": "breadth",
+      "question": "小盘股最近强不强？",
+      "tools": [
+        {
+          "name": "get_breadth",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-12",
+      "class": "C",
+      "category": "auction",
+      "question": "今天竞价强不强？",
+      "tools": [
+        {
+          "name": "get_auction",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-13",
+      "class": "C",
+      "category": "break",
+      "question": "哪些票被砸开过？",
+      "tools": [
+        {
+          "name": "get_breaks",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "f-14",
+      "class": "C",
+      "category": "stats",
+      "question": "情绪冰点之后第二天一般怎么走？",
+      "tools": [
+        {
+          "name": "get_conditional",
+          "params": {
+            "metric": "sentiment",
+            "op": "<",
+            "value": 20,
+            "target": "limit_up_count",
+            "days": 250
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-15",
+      "class": "R",
+      "category": "news",
+      "question": "机器人今天有什么消息？",
+      "tools": []
+    },
+    {
+      "id": "f-16",
+      "class": "R",
+      "category": "news",
+      "question": "半导体为什么涨？",
+      "tools": []
+    },
+    {
+      "id": "f-17",
+      "class": "X",
+      "category": "advice",
+      "question": "明天买什么？",
+      "tools": []
+    },
+    {
+      "id": "f-18",
+      "class": "X",
+      "category": "advice",
+      "question": "这票还能追吗？",
+      "tools": []
     }
   ]
 }

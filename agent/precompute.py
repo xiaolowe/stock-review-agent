@@ -32,8 +32,9 @@ def precompute(limit=0, day='', force=False):
         usage = out.get('usage') or {}
         accounts.cache_put(question, day, out.get('answer') or '',
                            steps, usage)
-        accounts.log_usage(None, question,
-                           usage.get('total_tokens', 0), False, elapsed)
+        accounts.log_usage(None, question, usage.get('total_tokens', 0),
+                           False, elapsed, source='precompute',
+                           status='precompute')
         created.append(question)
         tokens += int(usage.get('total_tokens') or 0)
     return {'day': day, 'created': created, 'cached': cached,

@@ -224,6 +224,65 @@ TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_conditional',
+            'description': '历史同条件统计：在最近 N 个交易日里找出满足「指标 比较符 数值」的日子，'
+                           '统计这些日子的下一个交易日目标指标的平均值、中位数和变化方向。'
+                           '用于「情绪冰点之后一般怎么走」「涨停家数创新低后次日如何」这类问题，'
+                           '只描述历史分布，不是预测。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'metric': {'type': 'string',
+                               'description': '条件指标：sentiment 或 limit_up_count'},
+                    'op': {'type': 'string', 'enum': ['<', '>', '<=', '>='],
+                           'description': '比较符'},
+                    'value': {'type': 'number', 'description': '比较的数值'},
+                    'target': {'type': 'string',
+                               'description': '次日要看的指标，默认 limit_up_count'},
+                    'days': {'type': 'integer', 'minimum': 20, 'maximum': 500,
+                             'description': '回看最近 N 个交易日，默认 250'},
+                    'end': {'type': 'string',
+                            'description': '回看截止日 YYYYMMDD，默认最新'},
+                },
+                'required': ['metric', 'op', 'value'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_breaks',
+            'description': '当日炸板池：开板（炸板）家数、炸板率、按开板次数排序的个股，'
+                           '可按题材筛选。问「哪些票被砸开过」「炸板多不多」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string', 'description': '交易日 YYYYMMDD'},
+                    'theme': {'type': 'string', 'description': '可选，限定题材'},
+                    'min_opens': {'type': 'integer', 'minimum': 1, 'maximum': 50,
+                                  'description': '最少开板次数，默认 1'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_auction',
+            'description': '当日集合竞价概览：高开/低开家数、上涨占比、平均竞价涨幅、'
+                           '竞价涨停家数、竞价成交额前列。问「今天竞价强不强」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '交易日 YYYYMMDD，默认最新'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_stock_profile',
             'description': '个股涨停档案：历史涨停次数、最高板、所属题材、最近几次涨停'
                            '（日期/板数/封板时间/封单）以及涨停后的次日涨跌和是否晋级。'
@@ -452,6 +511,27 @@ def dispatch(name, args):
                             _int(args, 'boards_min', 1, 1, 20),
                             _num(args, 'seal_amount_min', 0, 0, 1e12),
                             str(args.get('theme') or '').strip())
+    if name == 'get_conditional':
+        try:
+            target = tools.metric_name(str(args.get('target') or 'limit_up_count'))
+            return tools.conditional(_metric(args), str(args.get('op') or '<'),
+                                     _num(args, 'value', 0, -1e9, 1e9), target,
+                                     _int(args, 'days', 250, 20, 500),
+                                     str(args.get('end') or '').strip())
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_breaks':
+        try:
+            return tools.breaks(_day(args.get('date')),
+                                str(args.get('theme') or '').strip(),
+                                _int(args, 'min_opens', 1, 1, 50))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_auction':
+        try:
+            return tools.auction(_day(args.get('date')))
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_stock_profile':
         try:
             return tools.stock_profile(str(args.get('query') or ''),

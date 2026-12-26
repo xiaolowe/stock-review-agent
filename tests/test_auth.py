@@ -113,3 +113,12 @@ def test_chat_anonymous_allowed_by_default(monkeypatch):
     r = client.post('/chat', json={'message': '匿名问题'})
     assert r.status_code == 200
     assert r.json()['quota'] is None
+
+
+def test_ip_quota_persists(monkeypatch):
+    accounts.ip_take('20261226', '1.2.3.4', 2)
+    accounts.ip_take('20261226', '1.2.3.4', 2)
+    with pytest.raises(ValueError):
+        accounts.ip_take('20261226', '1.2.3.4', 2)
+    # 换一天重新计数
+    accounts.ip_take('20261227', '1.2.3.4', 2)

@@ -395,6 +395,174 @@ def stock_profile(query, n=10):
     return _cached(('stock', code, n), build)
 
 
+BREAK_FILE = os.path.join(DATA, 'limit_break_snapshots.csv')
+AUCTION_DIR = os.path.join(DATA, 'auction_full')
+
+
+def _break_rows(day):
+    def build():
+        rows = []
+        if not os.path.exists(BREAK_FILE):
+            return rows
+        with open(BREAK_FILE, encoding='utf-8-sig') as f:
+            for row in csv.DictReader(f):
+                if row.get('日期') == day and _clean(row.get('名称') or ''):
+                    rows.append(row)
+        return rows
+    return _cached(('breaks', day), build)
+
+
+def breaks(day='', theme='', min_opens=1):
+    """当日炸板池：开板股数、炸板率、按开板次数排序的个股；可按题材筛选。"""
+    day = _day(day)
+    rows = _break_rows(day)
+    if not rows:
+        raise ValueError(f'{day} 没有炸板记录（可能当天无炸板或数据未采集）')
+    query = str(theme or '').strip()
+    matched = ''
+    if query:
+        matched = _match_theme(
+            query, {(r.get('主题材') or '').strip() for r in rows}) or ''
+        if not matched:
+            raise ValueError(f'{day} 炸板池里没有题材「{query}」')
+        rows = [r for r in rows if (r.get('主题材') or '').strip() == matched]
+    stocks = []
+    for r in rows:
+        try:
+            opens = int(float(r.get('开板次数') or 0))
+        except (TypeError, ValueError):
+            opens = 0
+        if opens < int(min_opens or 1):
+            continue
+        try:
+            change = float(r.get('涨跌幅'))
+        except (TypeError, ValueError):
+            change = None
+        stocks.append({'code': r['代码'], 'name': r['名称'],
+                       'theme': (r.get('主题材') or '').strip(),
+                       'opens': opens,
+                       'first_seal': r.get('首次封板') or '',
+                       'last_seal': r.get('末次封板') or '',
+                       'change': change})
+    stocks.sort(key=lambda x: (-x['opens'], x['code']))
+    limit_up = len([r for r in day_rows(day) if _clean(r.get('名称') or '')])
+    total = len(stocks) + limit_up
+    by_theme = {}
+    for x in stocks:
+        if x['theme']:
+            by_theme[x['theme']] = by_theme.get(x['theme'], 0) + 1
+    return {
+        'date': day, 'theme': matched,
+        'n': len(stocks),
+        'limit_up': limit_up,
+        'break_ratio': round(len(stocks) / total * 100, 1) if total else None,
+        'by_theme': sorted(by_theme.items(), key=lambda kv: -kv[1])[:5],
+        'stocks': stocks[:20],
+    }
+
+
+def auction(day=''):
+    """当日集合竞价概览：高开占比、平均竞价涨幅、竞价涨停家数、竞价额前列。"""
+    day = _day(day)
+    path = os.path.join(AUCTION_DIR, f'{day}.csv')
+    if not os.path.exists(path):
+        raise ValueError(f'{day} 没有竞价快照（只有近期交易日才有全市场竞价）')
+
+    def build():
+        rows = []
+        with open(path, encoding='utf-8-sig') as f:
+            for r in csv.DictReader(f):
+                name = r.get('名称') or ''
+                if name[:1] in ('N', 'C'):  # 新股/次新首日会严重拉偏均值
+                    continue
+                try:
+                    chg = float(r.get('竞价涨幅%'))
+                except (TypeError, ValueError):
+                    continue
+                rows.append({
+                    'code': r.get('代码') or '', 'name': r.get('名称') or '',
+                    'change': chg,
+                    'amount': float(r.get('竞价额(万)') or 0),
+                    'price': float(r.get('竞价价') or 0),
+                    'limit': float(r.get('涨停价') or 0),
+                })
+        return rows
+    rows = _cached(('auction', day), build)
+    if not rows:
+        raise ValueError(f'{day} 竞价数据为空')
+    up = sum(1 for r in rows if r['change'] > 0)
+    down = sum(1 for r in rows if r['change'] < 0)
+    limit_up = sum(1 for r in rows
+                   if r['limit'] and r['price'] >= r['limit'] - 0.001)
+    top = sorted(rows, key=lambda r: -r['amount'])[:5]
+    return {
+        'date': day, 'n': len(rows),
+        'up': up, 'down': down,
+        'up_ratio': round(up / len(rows) * 100, 1),
+        'avg_change': round(mean([r['change'] for r in rows]), 2),
+        'limit_up_at_auction': limit_up,
+        'top_amount': [{'code': r['code'], 'name': r['name'],
+                        'change': r['change'], 'amount_wan': r['amount']}
+                       for r in top],
+    }
+
+
+_OPS = {
+    '<': lambda a, b: a < b,
+    '>': lambda a, b: a > b,
+    '<=': lambda a, b: a <= b,
+    '>=': lambda a, b: a >= b,
+}
+
+
+def conditional(metric='sentiment', op='<', value=20,
+                target='limit_up_count', days=250, end=''):
+    """历史同条件统计：满足条件的交易日，其次日 target 的分布（不是预测）。"""
+    name = metric_name(metric)
+    tname = metric_name(target)
+    s = series(name, end=end, days=days)
+    t = series(tname, end=end, days=days)
+    if not s or not t:
+        raise ValueError('可用数据不足，算不出条件统计')
+    verdict = _OPS.get(str(op).strip())
+    if verdict is None:
+        raise ValueError(f'不支持的比较符：{op}（支持 < > <= >=）')
+    target_map = {p['date']: p['value'] for p in t['points']}
+    dates = [p['date'] for p in t['points']]
+    order = {d: i for i, d in enumerate(dates)}
+    matched = []
+    for p in s['points']:
+        if not verdict(p['value'], float(value)):
+            continue
+        i = order.get(p['date'])
+        if i is None or i + 1 >= len(dates):
+            continue
+        nxt = dates[i + 1]
+        base = target_map.get(p['date'])
+        if base is None:
+            continue
+        matched.append({'date': p['date'], 'value': p['value'],
+                        'next_date': nxt, 'next_value': target_map[nxt],
+                        'next_change': round(target_map[nxt] - base, 1)})
+    if not matched:
+        raise ValueError(
+            f'最近 {days} 个交易日里没有满足「{s["name"]} {op} {value}」且翌日有数据的日子')
+    vals = [x['next_value'] for x in matched]
+    changes = [x['next_change'] for x in matched]
+    return {
+        'metric': name, 'metric_name': s['name'], 'op': str(op), 'value': value,
+        'target': tname, 'target_name': t['name'], 'unit': t['unit'],
+        'window': {'start': s['start'], 'end': s['end']},
+        'n': len(matched),
+        'next_mean': round(mean(vals), 1),
+        'next_median': round(median(vals), 1),
+        'next_min': min(vals), 'next_max': max(vals),
+        'change_mean': round(mean(changes), 1),
+        'up_ratio': round(sum(1 for c in changes if c > 0) / len(changes) * 100, 1),
+        'examples': matched[-5:][::-1],
+    }
+
+
 def metric_name(value=''):
     key = str(value or 'sentiment').strip().lower()
     if key not in _METRIC_ALIAS:

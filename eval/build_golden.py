@@ -475,6 +475,16 @@ def main():
               [check('avg_change', pm_robot['avg_change']),
                check('up_ratio', pm_robot['up_ratio'])])]))
 
+    cond = tools.conditional('sentiment', '<', 20, 'limit_up_count',
+                             days=250, end='20261225')
+    questions.append(q(
+        'cond-01', 'conditional',
+        '截至 2026-12-25，情绪温度低于 20 分之后，次日涨停家数平均是多少？',
+        [step('get_conditional', '/tools/conditional',
+              {'metric': 'sentiment', 'op': '<', 'value': 20,
+               'target': 'limit_up_count', 'days': 250, 'end': '20261225'},
+              [check('n', cond['n']), check('next_mean', cond['next_mean'])])]))
+
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,

@@ -13,7 +13,6 @@ OpenAPI：
 import hmac
 import json
 import os
-import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,12 +32,16 @@ from .agent import run_stream as agent_run_stream
 from .tracing import span, trace_id
 from .schemas import (
     AdminCodeListOut,
+    AdminQuestionsOut,
     AdminCodesIn,
     AdminCodesOut,
     AdminUsageOut,
+    AuctionOut,
     BreadthOut,
+    BreaksOut,
     ChatIn,
     ChatOut,
+    ConditionalOut,
     DaysOut,
     ExtremesOut,
     HealthOut,
@@ -154,23 +157,18 @@ STATIC_DIR = Path(__file__).resolve().parent / 'static'
 DOUYIN_APPID = os.environ.get('DOUYIN_APPID', 'tt53ec2551cda4fb7701')
 REQUIRE_AUTH = os.environ.get('REQUIRE_AUTH', '0') == '1'
 # 未登录用户的兜底限额：公开部署时按 IP 限制每日未命中缓存的提问数，防止陌生 IP 刷模型额度。
+# 计数落在库里（ip_usage 表），重启和多 worker 都共享。
 IP_DAILY = int(os.environ.get('IP_DAILY', '30'))
-_IP_USED: dict[tuple[str, str], int] = {}
-_IP_LOCK = threading.Lock()
 
 
 def _ip_quota(request: Request):
     if IP_DAILY <= 0:
         return
     host = request.client.host if request.client else 'unknown'
-    key = (accounts.today(), host)
-    with _IP_LOCK:
-        used = _IP_USED.get(key, 0)
-        if used >= IP_DAILY:
-            raise HTTPException(
-                status_code=429,
-                detail=f'今日提问次数已达上限（{IP_DAILY} 次），明天再来')
-        _IP_USED[key] = used + 1
+    try:
+        accounts.ip_take(accounts.today(), host, IP_DAILY)
+    except ValueError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
 
 
 def _douyin_secret():
@@ -426,6 +424,51 @@ def get_premium(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@app.get('/tools/conditional', response_model=ConditionalOut,
+         operation_id='get_conditional', tags=['tools'])
+def get_conditional(
+    metric: Annotated[str, Query(description='条件指标：sentiment/limit_up_count')] = 'sentiment',
+    op: Annotated[str, Query(pattern='^(<|>|<=|>=)$',
+                             description='比较符')] = '<',
+    value: Annotated[float, Query(description='比较的数值')] = 20,
+    target: Annotated[str, Query(description='次日目标指标')] = 'limit_up_count',
+    days: Annotated[int, Query(ge=20, le=500,
+                               description='回看最近 N 个交易日')] = 250,
+    end: DateQuery = '',
+):
+    """历史同条件统计：满足条件的日子，次日目标指标的分布。"""
+    try:
+        return tools.conditional(metric, op, value, target, days,
+                                 _resolve_day(end) if end else '')
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/breaks', response_model=BreaksOut,
+         operation_id='get_breaks', tags=['tools'])
+def get_breaks(
+    date: DateQuery = '',
+    theme: Annotated[str, Query(description='可选，限定题材')] = '',
+    min_opens: Annotated[int, Query(ge=1, le=50,
+                                    description='最少开板次数')] = 1,
+):
+    """当日炸板池与炸板率。"""
+    try:
+        return tools.breaks(_resolve_day(date), theme, min_opens)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/auction', response_model=AuctionOut,
+         operation_id='get_auction', tags=['tools'])
+def get_auction(date: DateQuery = ''):
+    """当日集合竞价概览。"""
+    try:
+        return tools.auction(_resolve_day(date))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @app.get('/tools/stock_profile', response_model=StockProfileOut,
          operation_id='get_stock_profile', tags=['tools'])
 def get_stock_profile(
@@ -517,6 +560,32 @@ def auth_redeem(body: RedeemIn, request: Request):
             'quota': accounts.quota(user), 'message': '兑换成功'}
 
 
+@app.get('/admin/questions', response_model=AdminQuestionsOut,
+         tags=['admin'])
+def admin_questions(
+    request: Request,
+    day: str = '',
+    status: str = '',
+    limit: Annotated[int, Query(ge=1, le=500,
+                                description='返回条数')] = 100,
+):
+    """最近的真实提问，含用了哪些工具和结果状态。"""
+    _require_admin(request)
+    d = day or accounts.today()
+    return {'day': d, 'rows': accounts.recent_questions(d, limit, status)}
+
+
+@app.get('/admin/questions/summary', tags=['admin'])
+def admin_question_summary(
+    request: Request,
+    days: Annotated[int, Query(ge=1, le=90,
+                               description='统计最近 N 天')] = 7,
+):
+    """按天汇总提问：状态分布、热门工具、重复问题、能力缺口关键词。"""
+    _require_admin(request)
+    return accounts.question_summary(days)
+
+
 @app.post('/admin/codes', response_model=AdminCodesOut, tags=['admin'])
 def admin_create_codes(body: AdminCodesIn, request: Request):
     """批量生成兑换码（需要 X-Admin-Token）。"""
@@ -565,8 +634,8 @@ def chat_stream(body: ChatIn, request: Request):
     def gen():
         cached = accounts.cache_get(body.message, day, history)
         if cached:
-            if user:
-                accounts.log_usage(user['id'], body.message, 0, True, 0)
+            accounts.log_usage(user['id'] if user else None, body.message,
+                               0, True, 0, status='cached')
             yield _sse({'type': 'done', 'answer': cached['answer'],
                         'steps': cached['steps'], 'usage': cached['usage'],
                         'model': 'cache', 'trace_id': None, 'fallback': False,
@@ -607,12 +676,18 @@ def chat_stream(body: ChatIn, request: Request):
                 elif event['type'] == 'done':
                     done = event
         except RuntimeError as exc:
+            accounts.log_usage(user['id'] if user else None, body.message,
+                               0, False, 0, status='error')
             yield _sse({'type': 'error', 'detail': str(exc)})
             return
         except Exception as exc:  # noqa: BLE001
+            accounts.log_usage(user['id'] if user else None, body.message,
+                               0, False, 0, status='error')
             yield _sse({'type': 'error', 'detail': f'Agent 调用失败：{exc}'})
             return
         if not done:
+            accounts.log_usage(user['id'] if user else None, body.message,
+                               0, False, 0, status='error')
             yield _sse({'type': 'error', 'detail': '没有拿到回答'})
             return
 
@@ -623,7 +698,9 @@ def chat_stream(body: ChatIn, request: Request):
             accounts.cache_put(body.message, day, answer, steps, usage,
                                history=history)
         accounts.log_usage(user['id'] if user else None, body.message,
-                           usage.get('total_tokens', 0), False, elapsed)
+                           usage.get('total_tokens', 0), False, elapsed,
+                           tools=','.join(s['tool'] for s in steps),
+                           status='fallback' if done.get('fallback') else 'ok')
         yield _sse({'type': 'done', 'answer': answer, 'steps': steps,
                     'usage': usage, 'model': done.get('model') or '',
                     'trace_id': done.get('trace_id'),
@@ -656,8 +733,8 @@ def chat(body: ChatIn, request: Request):
 
     cached = accounts.cache_get(body.message, day, history)
     if cached:
-        if user:
-            accounts.log_usage(user['id'], body.message, 0, True, 0)
+        accounts.log_usage(user['id'] if user else None, body.message,
+                           0, True, 0, status='cached')
         return {'answer': cached['answer'], 'steps': cached['steps'],
                 'usage': cached['usage'], 'model': 'cache',
                 'trace_id': None, 'fallback': False, 'cached': True,
@@ -675,14 +752,20 @@ def chat(body: ChatIn, request: Request):
     try:
         agent_api_key()
     except RuntimeError as exc:
+        accounts.log_usage(user['id'] if user else None, body.message,
+                           0, False, 0, status='error')
         raise HTTPException(status_code=503, detail=str(exc))
     started = time.perf_counter()
     try:
         out = agent_run(body.message.strip(), max_steps=body.max_steps,
                         history=history)
     except RuntimeError as exc:
+        accounts.log_usage(user['id'] if user else None, body.message,
+                           0, False, 0, status='error')
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
+        accounts.log_usage(user['id'] if user else None, body.message,
+                           0, False, 0, status='error')
         raise HTTPException(status_code=502, detail=f'Agent 调用失败：{exc}')
     elapsed = (time.perf_counter() - started) * 1000
     steps = [{k: t.get(k) for k in
@@ -694,7 +777,9 @@ def chat(body: ChatIn, request: Request):
         accounts.cache_put(body.message, day, answer, steps, usage,
                            history=history)
     accounts.log_usage(user['id'] if user else None, body.message,
-                       usage.get('total_tokens', 0), False, elapsed)
+                       usage.get('total_tokens', 0), False, elapsed,
+                       tools=','.join(s['tool'] for s in steps),
+                       status='fallback' if out.get('fallback') else 'ok')
     return {'answer': answer, 'steps': steps, 'usage': usage,
             'model': out.get('model') or '',
             'trace_id': out.get('trace_id'),

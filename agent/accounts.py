@@ -112,6 +112,36 @@ def quota(user):
             'member': is_member(user)}
 
 
+def ip_take(day, ip, limit):
+    """未登录用户的按 IP 限额，落在库里，重启不重置；超限抛 ValueError。"""
+    if limit <= 0 or not ip:
+        return
+    conn = connect()
+    try:
+        cur = db.execute(
+            conn,
+            'UPDATE ip_usage SET n=n+1, updated_at=? WHERE day=? AND ip=? AND n<?',
+            (now_text(), day, ip, limit))
+        if cur.rowcount:
+            conn.commit()
+            return
+        row = db.fetchone(
+            conn, 'SELECT n FROM ip_usage WHERE day=? AND ip=?', (day, ip))
+        if row is None:
+            try:
+                db.execute(
+                    conn,
+                    'INSERT INTO ip_usage(day, ip, n, updated_at) '
+                    'VALUES(?, ?, 1, ?)', (day, ip, now_text()))
+                conn.commit()
+                return
+            except Exception:  # 并发下另一请求已插入，按已用次数判断
+                conn.rollback()
+        raise ValueError(f'今日提问次数已达上限（{limit} 次），明天再来')
+    finally:
+        conn.close()
+
+
 def redeem(code, user):
     """兑换码激活/续期；一码一用，返回 (membership_until, error)。"""
     code = (code or '').strip().upper()
@@ -212,18 +242,107 @@ def cache_put(question, day, answer, steps, usage, history=None):
         conn.close()
 
 
-def log_usage(user_id, question, tokens=0, cached=False, latency_ms=0.0):
+def log_usage(user_id, question, tokens=0, cached=False, latency_ms=0.0,
+              tools='', status='ok', source='web'):
+    """记录一次提问：问题、用量、用了哪些工具、结果状态（ok/fallback/error/cached）。"""
     conn = connect()
     try:
         db.execute(
             conn,
             'INSERT INTO usage(user_id, day, question, tokens, cached, '
-            'latency_ms, created_at) VALUES(?, ?, ?, ?, ?, ?, ?)',
+            'latency_ms, created_at, tools, status, source) '
+            'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (user_id, today(), (question or '')[:200], int(tokens or 0),
-             1 if cached else 0, float(latency_ms or 0), now_text()))
+             1 if cached else 0, float(latency_ms or 0), now_text(),
+             (tools or '')[:255], (status or 'ok')[:16], (source or 'web')[:16]))
         conn.commit()
     finally:
         conn.close()
+
+
+def recent_questions(day=None, limit=100, status=''):
+    """最近提问列表，用于人工看真实问法和答不出的问题。"""
+    day = day or today()
+    query = ('SELECT id, user_id, day, question, tokens, cached, latency_ms, '
+             'tools, status, source, created_at FROM usage WHERE day=?')
+    params = [day]
+    if status:
+        query += ' AND status=?'
+        params.append(status)
+    query += ' ORDER BY id DESC LIMIT ?'
+    params.append(int(limit))
+    conn = connect()
+    try:
+        return db.fetchall(conn, query, tuple(params))
+    finally:
+        conn.close()
+
+
+# 关键词桶：用真实问法反推没实现的能力，命中只做提示，不自动下结论。
+GAP_BUCKETS = (
+    ('竞价/盘口', ('竞价', '盘口', '五档', '买卖盘', '挂单')),
+    ('炸板/回封', ('炸板', '开板', '回封', '砸开')),
+    ('消息/新闻', ('消息', '新闻', '公告', '利好', '利空', '为什么涨', '为什么跌')),
+    ('预测/买卖', ('明天', '能买', '能不能买', '可以买', '追', '加仓', '目标价', '涨到')),
+    ('大盘/指数', ('大盘', '上证', '指数', '创业板', '北向')),
+    ('龙虎榜/席位', ('龙虎榜', '席位', '游资')),
+    ('基本面/财务', ('市盈率', '业绩', '营收', '财报', 'ROE', '估值')),
+)
+
+
+def question_summary(days=7):
+    """按天汇总提问：状态分布、热门工具、重复问题、能力缺口关键词命中。"""
+    conn = connect()
+    try:
+        rows = db.fetchall(
+            conn,
+            'SELECT day, question, tools, status, cached FROM usage '
+            'WHERE day >= ? ORDER BY day DESC',
+            (_day_minus(days),))
+    finally:
+        conn.close()
+    by_day = {}
+    status_count = {}
+    tool_count = {}
+    freq = {}
+    buckets = {name: {'n': 0, 'examples': []} for name, _ in GAP_BUCKETS}
+    for row in rows:
+        d = row['day']
+        slot = by_day.setdefault(d, {'day': d, 'n': 0, 'cached': 0,
+                                     'fallback': 0, 'error': 0})
+        slot['n'] += 1
+        slot['cached'] += 1 if row['cached'] else 0
+        status = (row['status'] or 'ok')
+        if status in ('fallback', 'error'):
+            slot[status] += 1
+        status_count[status] = status_count.get(status, 0) + 1
+        for name in (row['tools'] or '').split(','):
+            name = name.strip()
+            if name:
+                tool_count[name] = tool_count.get(name, 0) + 1
+        q = (row['question'] or '').strip()
+        if q:
+            freq[q] = freq.get(q, 0) + 1
+            for name, words in GAP_BUCKETS:
+                if any(w in q for w in words):
+                    buckets[name]['n'] += 1
+                    if len(buckets[name]['examples']) < 3 and q not in buckets[name]['examples']:
+                        buckets[name]['examples'].append(q)
+    return {
+        'days': int(days),
+        'total': len(rows),
+        'by_day': [by_day[d] for d in sorted(by_day, reverse=True)],
+        'by_status': status_count,
+        'top_tools': sorted(tool_count.items(), key=lambda x: -x[1])[:10],
+        'top_questions': sorted(freq.items(), key=lambda x: -x[1])[:10],
+        'gap_buckets': [{'name': name, **info} for name, info in buckets.items()
+                        if info['n']],
+    }
+
+
+def _day_minus(days):
+    from datetime import date, timedelta
+    return (date.today() - timedelta(days=max(1, int(days)))).strftime('%Y%m%d')
 
 
 def usage_summary(day=None):

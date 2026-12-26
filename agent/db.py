@@ -100,7 +100,10 @@ CREATE TABLE IF NOT EXISTS usage(
   tokens INTEGER DEFAULT 0,
   cached INTEGER DEFAULT 0,
   latency_ms REAL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  tools TEXT DEFAULT '',
+  status TEXT DEFAULT 'ok',
+  source TEXT DEFAULT 'web'
 );
 CREATE TABLE IF NOT EXISTS cache(
   key TEXT PRIMARY KEY,
@@ -116,6 +119,13 @@ CREATE TABLE IF NOT EXISTS data_files(
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_usage_day_user ON usage(day, user_id);
+CREATE TABLE IF NOT EXISTS ip_usage(
+  day TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(day, ip)
+);
 """
 
 MYSQL_SCHEMA = [
@@ -150,6 +160,9 @@ MYSQL_SCHEMA = [
       cached TINYINT DEFAULT 0,
       latency_ms DOUBLE DEFAULT 0,
       created_at VARCHAR(32) NOT NULL,
+      tools VARCHAR(255) DEFAULT '',
+      status VARCHAR(16) DEFAULT 'ok',
+      source VARCHAR(16) DEFAULT 'web',
       KEY idx_usage_day_user(day, user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS cache(
@@ -165,7 +178,39 @@ MYSQL_SCHEMA = [
       content LONGBLOB NOT NULL,
       updated_at VARCHAR(32) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS ip_usage(
+      day VARCHAR(16) NOT NULL,
+      ip VARCHAR(64) NOT NULL,
+      n INT NOT NULL DEFAULT 0,
+      updated_at VARCHAR(32) NOT NULL,
+      PRIMARY KEY(day, ip)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 ]
+
+
+USAGE_EXTRA = (
+    ('tools', "TEXT DEFAULT ''"),
+    ('status', "TEXT DEFAULT 'ok'"),
+    ('source', "TEXT DEFAULT 'web'"),
+)
+
+
+def _migrate(conn):
+    """老库补列：usage 表增加 tools/status/source。"""
+    if is_mysql():
+        cur = conn.cursor()
+        cur.execute('SHOW COLUMNS FROM usage')
+        have = {r['Field'] for r in cur.fetchall()}
+        for name, _ in USAGE_EXTRA:
+            if name not in have:
+                cur.execute(f'ALTER TABLE usage ADD COLUMN {name} VARCHAR(255)')
+        conn.commit()
+        return
+    cols = {r['name'] for r in conn.execute('PRAGMA table_info(usage)')}
+    for name, ddl in USAGE_EXTRA:
+        if name not in cols:
+            conn.execute(f'ALTER TABLE usage ADD COLUMN {name} {ddl}')
+    conn.commit()
 
 
 def init(conn):
@@ -174,6 +219,8 @@ def init(conn):
         for stmt in MYSQL_SCHEMA:
             cur.execute(stmt)
         conn.commit()
+        _migrate(conn)
     else:
         conn.executescript(SQLITE_SCHEMA)
         conn.commit()
+        _migrate(conn)

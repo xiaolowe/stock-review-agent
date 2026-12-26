@@ -82,6 +82,9 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/screen?date=&boards_min=&seal_amount_min=&theme=` | 按板数/封单筛选个股 |
 | `GET /tools/premium?date=&theme=&top=` | 涨停次日表现：涨幅均值、上涨占比、晋级率 |
 | `GET /tools/stock_profile?query=&n=` | 个股涨停档案：次数、最高板、最近涨停与次日表现 |
+| `GET /tools/breaks?date=&theme=&min_opens=` | 炸板池：家数、炸板率、开板次数排序 |
+| `GET /tools/auction?date=` | 集合竞价概览：高开占比、平均涨幅、竞价涨停家数 |
+| `GET /tools/conditional?metric=&op=&value=&target=&days=&end=` | 历史同条件统计：满足条件后次日的分布 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -90,6 +93,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `POST /chat/stream` | 同一套逻辑的 SSE 版本：`delta` 片段、`step` 工具进度、`done` 最终结果 |
 | `POST /auth/douyin` | 小程序 `tt.login` 的 code 换会话 token |
 | `GET /auth/me` | 当前用户、会员状态与今日额度 |
+| `GET /admin/questions?day=&status=&limit=` | 最近提问：问题、工具、状态（ok/cached/fallback/error） |
+| `GET /admin/questions/summary?days=` | 提问汇总：状态分布、热门工具、重复问题、能力缺口关键词 |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
 | `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
 | `GET /admin/codes` | 查看兑换码与使用状态 |
@@ -160,6 +165,22 @@ curl http://127.0.0.1:8012/admin/usage?day=20261226 \
   -H "X-Admin-Token: $ADMIN_TOKEN"
 ```
 
+## 提问日志与缺口反推
+
+每次提问都会写入 `usage` 表：问题原文（截断 200 字）、token、是否缓存、用了哪些工具、
+结果状态（`ok` / `cached` / `fallback` / `error`）和来源（web / 小程序 / 预生成）。
+
+```bash
+curl -H "x-admin-token: $ADMIN_TOKEN" \
+  "http://127.0.0.1/admin/questions?status=error&limit=50"
+curl -H "x-admin-token: $ADMIN_TOKEN" \
+  "http://127.0.0.1/admin/questions/summary?days=7"
+```
+
+汇总会按关键词分桶（竞价/盘口、炸板/回封、消息/新闻、预测/买卖、大盘、龙虎榜、基本面），
+命中多的桶就是下一批要做的能力；桶只做提示，不自动下结论。
+问题原文只用于产品改进，建议定期清理（例如保留 90 天）。
+
 ## 抖音小程序（实验）
 
 `miniprogram/` 是原生抖音小程序骨架（首页 / 对话 / 我的），复用同一套
@@ -207,7 +228,7 @@ docker run -p 8012:8012 \
 - `daily_run.sh` 收盘后自动 rsync 代码到这里并 `systemctl restart stock-agent`，同时同步
   `sentiment.csv`；设 `SKIP_AGENT_DEPLOY=1` 可跳过。
 - 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
-  防陌生 IP 刷模型额度；登录用户走 openid 额度。
+  防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
 - 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。
 
 ## 单 Agent（DeepSeek / doubao）

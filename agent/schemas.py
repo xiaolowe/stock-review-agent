@@ -164,6 +164,71 @@ class ScreenOut(BaseModel):
     stocks: list[ScreenStock]
 
 
+class ConditionalExample(BaseModel):
+    date: str = Field(description='满足条件的交易日')
+    value: float = Field(description='条件指标当日值')
+    next_date: str
+    next_value: float = Field(description='次日目标指标值')
+    next_change: float
+
+
+class ConditionalOut(BaseModel):
+    metric: str
+    metric_name: str
+    op: str
+    value: float
+    target: str
+    target_name: str
+    unit: str
+    window: dict
+    n: int = Field(description='满足条件的交易日数（样本量）')
+    next_mean: float
+    next_median: float
+    next_min: float
+    next_max: float
+    change_mean: float = Field(description='次日目标指标相对当日的平均变化')
+    up_ratio: float = Field(description='次日目标指标上升的占比（%）')
+    examples: list[ConditionalExample]
+
+
+class BreakStock(BaseModel):
+    code: str
+    name: str
+    theme: str
+    opens: int = Field(description='开板次数')
+    first_seal: str
+    last_seal: str
+    change: float | None = None
+
+
+class BreaksOut(BaseModel):
+    date: str
+    theme: str = ''
+    n: int = Field(description='炸板股数')
+    limit_up: int = Field(description='当日涨停股数')
+    break_ratio: float | None = Field(description='炸板率（%）= 炸板/(炸板+涨停)')
+    by_theme: list[tuple[str, int]]
+    stocks: list[BreakStock]
+
+
+class AuctionTop(BaseModel):
+    code: str
+    name: str
+    change: float
+    amount_wan: float
+
+
+class AuctionOut(BaseModel):
+    date: str
+    n: int = Field(description='参与竞价统计的股票数（剔除新股）')
+    up: int
+    down: int
+    up_ratio: float = Field(description='高开占比（%）')
+    avg_change: float = Field(description='平均竞价涨幅（%）')
+    limit_up_at_auction: int = Field(description='竞价即涨停家数')
+    top_amount: list[AuctionTop]
+
+
 class StockEvent(BaseModel):
     date: str
     boards: int
@@ -336,6 +401,25 @@ class ChatOut(BaseModel):
     cached: bool = False
     quota: QuotaOut | None = None
     chart: ChartData | None = None
+
+
+class AdminQuestionRow(BaseModel):
+    id: int
+    user_id: int | None = None
+    day: str
+    question: str
+    tokens: int = 0
+    cached: int = 0
+    latency_ms: float = 0
+    tools: str = ''
+    status: str = 'ok'
+    source: str = 'web'
+    created_at: str
+
+
+class AdminQuestionsOut(BaseModel):
+    day: str
+    rows: list[AdminQuestionRow]
 
 
 class AdminCodesIn(BaseModel):

@@ -82,7 +82,6 @@ def test_chat_suggestions():
 
 def test_anonymous_ip_quota(monkeypatch):
     monkeypatch.setattr(api_module, 'IP_DAILY', 1)
-    monkeypatch.setattr(api_module, '_IP_USED', {})
     monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-key')
     monkeypatch.setattr(api_module, 'agent_run', lambda *a, **k: {
         'answer': 'ok', 'trace': [], 'usage': {}, 'fallback': False})
