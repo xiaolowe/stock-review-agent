@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOWNSTREAM = ROOT.parent / 'a-share-theme-review'
 
 SHARED = [
-    'core/theme_rank_v1.py',
+    'core/theme_rank.py',
     'core/sentiment_util.py',
     'core/stock_names.py',
     'fetch/snapshot.py',
