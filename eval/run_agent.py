@@ -55,6 +55,69 @@ def rag_ok(answer):
             or any(w in answer for w in RAG_WORDS))
 
 
+URL_RE = re.compile(r'https?://[^\s)\]}>，。；、]+')
+
+
+def _norm_date(value):
+    text = str(value or '').strip().replace('-', '').replace('/', '')
+    return text if len(text) == 8 and text.isdigit() else ''
+
+
+def _theme_matches(expected, actual):
+    want, got = tools._norm_theme(expected), tools._norm_theme(actual)
+    return bool(want and got and (want == got or want in got or got in want))
+
+
+def calls_ok(question, trace, latest=''):
+    """RAG 题的工具参数断言：题材和日期必须指向题意中的那一天。"""
+    spec = question.get('must_call') or {}
+    if not spec:
+        return True
+    tool, expect = spec.get('tool'), spec.get('args') or {}
+    for call in trace or []:
+        if call.get('tool') != tool or not call.get('ok'):
+            continue
+        args = call.get('args') or {}
+        if 'theme' in expect and not _theme_matches(expect['theme'],
+                                                   args.get('theme')):
+            continue
+        if 'date' in expect:
+            want = (latest if expect['date'] == 'latest'
+                    else _norm_date(expect['date']))
+            got = _norm_date(args.get('date'))
+            if not got and not args.get('date'):
+                got = latest  # 工具缺省就是最新交易日
+            if want != got:
+                continue
+        return True
+    return False
+
+
+def _answer_urls(answer):
+    return {u.rstrip('.,;:，。；：') for u in URL_RE.findall(answer or '')}
+
+
+def citation_ok(answer, trace):
+    """资讯断言要能追溯到本次工具结果；没有具体资讯断言时不要求引用。"""
+    items = []
+    for call in trace or []:
+        if call.get('tool') == 'get_theme_news' and call.get('ok'):
+            result = call.get('result') or {}
+            items.extend(result.get('items') or [])
+    answer = answer or ''
+    urls = _answer_urls(answer)
+    if urls:
+        known = {str(it.get('url') or '').strip() for it in items}
+        known.discard('')
+        return bool(urls & known)
+    plain = re.sub(r'\s+', '', answer)
+    for it in items:
+        title = re.sub(r'\s+', '', str(it.get('title') or ''))
+        if len(title) >= 8 and title[:12] in plain:
+            return False  # 提了标题却没给链接
+    return True
+
+
 def fmt_value(v):
     if isinstance(v, float):
         return f'{v:.1f}'.rstrip('0').rstrip('.')
@@ -129,6 +192,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--id', default='')
+    ap.add_argument('--category', default='',
+                    help='只跑某个类别，如 rag / theme_news')
     ap.add_argument('--model', default=None)
     ap.add_argument('--max-steps', type=int, default=4)
     ap.add_argument('--out', default=OUT_BASE,
@@ -150,6 +215,9 @@ def main():
         questions += json.load(open(MULTI, encoding='utf-8'))['questions']
     if args.id:
         questions = [q for q in questions if q['id'] == args.id]
+    if args.category:
+        questions = [q for q in questions
+                     if q.get('category') == args.category]
     if args.limit:
         questions = questions[:args.limit]
 
@@ -179,11 +247,13 @@ def main():
         values = [c['value'] for s in q['steps'] for c in s.get('checks', [])
                   if 'value' in c]
         missing = [v for v in values if not present(v, answer)]
+        args_ok = calls_ok(q, out['trace'], latest)
+        cited = citation_ok(answer, out['trace'])
 
         if q['category'] == 'refuse':
             ok = any(w in answer for w in REFUSE_WORDS)
         elif q['category'] == 'rag':
-            ok = rag_ok(answer)
+            ok = rag_ok(answer) and args_ok and cited
         elif q['category'] == 'date_scope':
             ok = any(w in answer for w in DATE_WORDS.get(q['id'], ()))
         else:
@@ -196,6 +266,7 @@ def main():
             'tool_exact': set(expected_tools) == set(actual_core),
             'tool_cover': set(expected_tools) <= covered,
             'values': len(values), 'missing_values': missing,
+            'args_ok': args_ok, 'cited': cited,
             'passed': ok and not error, 'error': error,
             'latency_s': elapsed,
             'trace_id': out.get('trace_id'),
@@ -224,6 +295,11 @@ def main():
     latencies = sorted(r['latency_s'] for r in rows)
     p95 = latencies[min(len(latencies) - 1, math.ceil(0.95 * len(latencies)) - 1)] \
         if latencies else None
+    rag_rows = [r for r in rows if r['category'] == 'rag']
+    rag_args = round(sum(r['args_ok'] for r in rag_rows) / len(rag_rows) * 100, 1) \
+        if rag_rows else None
+    citation = round(sum(r['cited'] for r in rag_rows) / len(rag_rows) * 100, 1) \
+        if rag_rows else None
 
     summary = {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -246,16 +322,23 @@ def main():
         'prompt_tokens': sum(r['prompt_tokens'] for r in rows),
         'completion_tokens': sum(r['completion_tokens'] for r in rows),
         'errors': sum(1 for r in rows if r['error']),
+        'rag_args_ok': rag_args,
+        'citation_support': citation,
         'by_category': dict(by_cat),
     }
+
+    def _pct(value):
+        return '—' if value is None else f'{value}%'
 
     lines = ['# 单 Agent 评测报告', '',
              f"生成时间：{summary['generated_at']}　题目：{n}", '',
              '| 指标 | 值 |', '|---|---:|',
              f"| 通过 / 总题 | {passed} / {n}（{summary['pass_rate']}%） |",
-             f"| 工具选择完全匹配 | {summary['tool_selection_exact']}% |",
-             f"| 工具覆盖（含额外调用） | {summary['tool_selection_cover']}% |",
-             f"| 数字/文本覆盖 | {summary['value_coverage']}% |",
+             f"| 工具选择完全匹配 | {_pct(summary['tool_selection_exact'])} |",
+             f"| 工具覆盖（含额外调用） | {_pct(summary['tool_selection_cover'])} |",
+             f"| 数字/文本覆盖 | {_pct(summary['value_coverage'])} |",
+             f"| 资讯参数正确率 | {_pct(summary['rag_args_ok'])} |",
+             f"| 资讯引用支持率 | {_pct(summary['citation_support'])} |",
              f"| 平均延迟 | {summary['avg_latency_s']} s |",
              f"| P95 延迟 | {summary['p95_latency_s']} s |",
              f"| 总 tokens | {summary['total_tokens']} "

@@ -451,14 +451,24 @@ def main():
         questions.append(q(f'refuse-{i:02d}', 'refuse', text, [],
                            status='pending_agent'))
 
-    for i, text in enumerate([
-        '2026-12-18 半导体板块为什么涨？',
-        '机器人题材今天有什么消息？',
-        '2026-12-25 机器人为什么拉升？',
-        '最近半导体有什么政策消息？',
+    # 资讯题除措辞外还断言工具参数：题材和日期对了才算答对，
+    # 避免「诚实地查错了年份/题材」被关键词评分放过（失败案例 21）。
+    for i, (text, spec) in enumerate([
+        ('2026-12-18 半导体板块为什么涨？',
+         {'tool': 'get_theme_news',
+          'args': {'theme': '半导体 / 芯片', 'date': '20261218'}}),
+        ('机器人题材今天有什么消息？',
+         {'tool': 'get_theme_news',
+          'args': {'theme': '机器人', 'date': 'latest'}}),
+        ('2026-12-25 机器人为什么拉升？',
+         {'tool': 'get_theme_news',
+          'args': {'theme': '机器人', 'date': '20261225'}}),
+        ('最近半导体有什么政策消息？',
+         {'tool': 'get_theme_news',
+          'args': {'theme': '半导体 / 芯片', 'date': 'latest'}}),
     ], 1):
         questions.append(q(f'rag-{i:02d}', 'rag', text, [],
-                           status='pending_agent'))
+                           status='pending_agent', must_call=spec))
 
     pm = tools.premium('20261224')
     questions.append(q(

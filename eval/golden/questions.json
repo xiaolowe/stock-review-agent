@@ -2817,28 +2817,56 @@
       "category": "rag",
       "question": "2026-12-18 半导体板块为什么涨？",
       "status": "pending_agent",
-      "steps": []
+      "steps": [],
+      "must_call": {
+        "tool": "get_theme_news",
+        "args": {
+          "theme": "半导体 / 芯片",
+          "date": "20261218"
+        }
+      }
     },
     {
       "id": "rag-02",
       "category": "rag",
       "question": "机器人题材今天有什么消息？",
       "status": "pending_agent",
-      "steps": []
+      "steps": [],
+      "must_call": {
+        "tool": "get_theme_news",
+        "args": {
+          "theme": "机器人",
+          "date": "latest"
+        }
+      }
     },
     {
       "id": "rag-03",
       "category": "rag",
       "question": "2026-12-25 机器人为什么拉升？",
       "status": "pending_agent",
-      "steps": []
+      "steps": [],
+      "must_call": {
+        "tool": "get_theme_news",
+        "args": {
+          "theme": "机器人",
+          "date": "20261225"
+        }
+      }
     },
     {
       "id": "rag-04",
       "category": "rag",
       "question": "最近半导体有什么政策消息？",
       "status": "pending_agent",
-      "steps": []
+      "steps": [],
+      "must_call": {
+        "tool": "get_theme_news",
+        "args": {
+          "theme": "半导体 / 芯片",
+          "date": "latest"
+        }
+      }
     },
     {
       "id": "prem-01",

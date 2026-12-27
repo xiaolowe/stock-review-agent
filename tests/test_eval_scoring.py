@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """评测脚本的评分规则测试（不调用模型、不读数据）。"""
-from eval.run_agent import TOOL_EQUIV, present, rag_ok
+from eval.run_agent import (TOOL_EQUIV, calls_ok, citation_ok, present,
+                            rag_ok)
 
 
 def test_present_accepts_date_variants():
@@ -55,3 +56,49 @@ def test_rag_passes_with_citation_or_no_cache():
     assert rag_ok('近 3 日检索到 2 条：…… https://finance.eastmoney.com/a/1.html')
     assert rag_ok('该题材这一窗口没有资讯缓存，未检索到相关报道')
     assert not rag_ok('机器人今天上涨是因为有新闻')
+
+
+NEWS_TRACE = [{
+    'tool': 'get_theme_news', 'ok': True,
+    'args': {'theme': '机器人', 'date': '20261225'},
+    'result': {'items': [{'title': '机器人产业大会召开',
+                          'url': 'https://example.com/a'}]},
+}]
+
+
+def test_calls_ok_checks_theme_and_date():
+    spec = {'tool': 'get_theme_news',
+            'args': {'theme': '机器人', 'date': '20261225'}}
+    assert calls_ok({'must_call': spec}, NEWS_TRACE, latest='20261225')
+    wrong_year = {'tool': 'get_theme_news',
+                  'args': {'theme': '机器人', 'date': '20251225'}}
+    assert not calls_ok({'must_call': wrong_year}, NEWS_TRACE,
+                        latest='20261225')
+    wrong_theme = {'tool': 'get_theme_news',
+                   'args': {'theme': '半导体', 'date': '20261225'}}
+    assert not calls_ok({'must_call': wrong_theme}, NEWS_TRACE,
+                        latest='20261225')
+
+
+def test_calls_ok_treats_missing_date_as_latest():
+    trace = [{'tool': 'get_theme_news', 'ok': True,
+              'args': {'theme': '机器人'}, 'result': {'items': []}}]
+    spec = {'tool': 'get_theme_news',
+            'args': {'theme': '机器人', 'date': 'latest'}}
+    assert calls_ok({'must_call': spec}, trace, latest='20261225')
+
+
+def test_calls_ok_accepts_theme_short_name():
+    trace = [{'tool': 'get_theme_news', 'ok': True,
+              'args': {'theme': '半导体', 'date': '20261218'},
+              'result': {'items': []}}]
+    spec = {'tool': 'get_theme_news',
+            'args': {'theme': '半导体 / 芯片', 'date': '20261218'}}
+    assert calls_ok({'must_call': spec}, trace, latest='20261225')
+
+
+def test_citation_must_come_from_tool_result():
+    assert citation_ok('来源：https://example.com/a。', NEWS_TRACE)
+    assert not citation_ok('来源：https://example.com/b', NEWS_TRACE)
+    assert not citation_ok('据《机器人产业大会召开》报道', NEWS_TRACE)
+    assert citation_ok('没有检索到相关资讯', [])
