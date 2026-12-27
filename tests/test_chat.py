@@ -220,3 +220,15 @@ def test_history_drawer_wired():
     assert 'rememberConversation' in js
     css = (root / 'style.css').read_text(encoding='utf-8')
     assert '.history-mask[hidden]' in css
+
+
+def test_mobile_layout_css():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / 'agent' / 'static'
+    css = (root / 'style.css').read_text(encoding='utf-8')
+    html = (root / 'index.html').read_text(encoding='utf-8')
+    assert '@media (max-width: 640px)' in css
+    assert 'flex-wrap: nowrap' in css
+    assert '.top-actions { width: 100%' in css
+    assert html.index('latestDay') < html.index('top-actions')
+    assert 'Enter 发送' not in html

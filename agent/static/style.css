@@ -245,12 +245,21 @@ textarea::placeholder { color: #62748c; }
 }
 
 @media (max-width: 640px) {
-  .app { padding: 10px 10px 8px; }
-  .topbar { padding: 8px 10px; }
+  .app { padding: 8px 8px 6px; gap: 8px; }
+  .topbar { padding: 8px; gap: 8px; flex-wrap: wrap; }
+  .brand { flex: 1 1 auto; gap: 8px; min-width: 0; }
+  .brand h1 { font-size: 16px; }
   .sub { display: none; }
-  .day-badge { font-size: 11px; padding: 4px 8px; }
+  .top-actions { width: 100%; flex-wrap: wrap; gap: 6px; }
+  .day-badge { flex: 0 0 auto; text-align: center; font-size: 11px; padding: 4px 8px; }
+  .top-actions .ghost { flex: 1 1 0; padding: 6px 8px; }
   .bubble { max-width: 92%; }
   .welcome { margin-top: 4vh; }
+  .followups { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .followups .chip { flex: none; max-width: 82vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .composer { padding: 8px; gap: 8px; }
+  .composer textarea { line-height: 1.5; }
+  .footnote { font-size: 10px; }
 }
 
 /* 回答按 Markdown 渲染：表格、标题、列表、代码 */
