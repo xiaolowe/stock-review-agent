@@ -34,6 +34,12 @@ def build(day=''):
             questions.append(f'{human} {top_theme} 有什么消息？')
     except Exception:  # 没有资讯缓存时不建议这类问题
         pass
+    try:
+        wr = tools.week_review(day, 5)
+        if wr['window']['days'] >= 3:
+            questions.append('最近一周的复盘怎么样？')
+    except Exception:  # 数据不足时不建议
+        pass
     questions += [
         '最近 5 个交易日的情绪趋势如何？',
         '这两个月最冷的 5 天是哪几天？',

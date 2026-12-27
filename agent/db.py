@@ -150,6 +150,19 @@ CREATE TABLE IF NOT EXISTS reports(
   steps TEXT DEFAULT '[]',
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS feedback(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  trace_id TEXT DEFAULT '',
+  user_id INTEGER,
+  day TEXT NOT NULL,
+  question TEXT,
+  answer TEXT,
+  rating INTEGER NOT NULL,
+  comment TEXT DEFAULT '',
+  source TEXT DEFAULT 'web',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_day ON feedback(day, rating);
 """
 
 MYSQL_SCHEMA = [
@@ -233,6 +246,19 @@ MYSQL_SCHEMA = [
       `usage` MEDIUMTEXT,
       steps MEDIUMTEXT,
       created_at VARCHAR(32) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS feedback(
+      id BIGINT PRIMARY KEY AUTO_INCREMENT,
+      trace_id VARCHAR(64) DEFAULT '',
+      user_id BIGINT,
+      day VARCHAR(16) NOT NULL,
+      question TEXT,
+      answer MEDIUMTEXT,
+      rating INT NOT NULL,
+      comment VARCHAR(500) DEFAULT '',
+      source VARCHAR(16) DEFAULT 'web',
+      created_at VARCHAR(32) NOT NULL,
+      KEY idx_feedback_day(day, rating)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 ]
 

@@ -3,6 +3,20 @@
 from pydantic import BaseModel, Field
 
 
+class FeedbackIn(BaseModel):
+    rating: int = Field(ge=-1, le=1, description='1 有帮助，-1 没帮助')
+    question: str = Field(default='', max_length=500)
+    answer: str = Field(default='', max_length=8000)
+    comment: str = Field(default='', max_length=500)
+    trace_id: str = Field(default='', max_length=64)
+    source: str = Field(default='web', max_length=16)
+
+
+class FeedbackOut(BaseModel):
+    ok: bool
+    id: int
+
+
 class DaysOut(BaseModel):
     days: list[str] = Field(description='有涨停快照的交易日，YYYYMMDD 升序')
 
@@ -646,6 +660,17 @@ class SummaryOut(BaseModel):
     ranking: RankingOut
     ladder: LadderOut
     breadth: BreadthOut | None
+
+
+class WeekReviewOut(BaseModel):
+    end: str
+    window: dict = Field(description='start/end/days')
+    sentiment: dict = Field(description='metric/series + stats')
+    limit_up: dict = Field(description='metric/series + stats + total')
+    top_themes: list[dict]
+    max_board: int
+    best_day: dict
+    worst_day: dict
 
 
 class MarketReviewOut(SummaryOut):

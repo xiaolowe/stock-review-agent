@@ -286,6 +286,24 @@ ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_week_review',
+            'description': '一周复盘：区间情绪均值/极值/变化、涨停总数与日均、题材累计前 5'
+                           '（总和、在榜天数、最高板）、最高板、最强/最弱一天。'
+                           '用于「本周复盘怎么样」「最近一周行情」。只回顾已发生的数据，不预测下周。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'end': {'type': 'string',
+                            'description': '截止交易日 YYYYMMDD，默认最新'},
+                    'days': {'type': 'integer', 'minimum': 2, 'maximum': 20,
+                             'description': '回看交易日数，默认 5'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_market_review',
             'description': '大盘复盘：一次返回情绪、题材排名、连板天梯、10 日宽度和近几日市场资讯。'
                            '用于「今天大盘怎么样」「为什么跌/涨」「市场有什么消息」。'
@@ -744,6 +762,13 @@ def dispatch(name, args):
             return tools.theme_news(theme, _day(args.get('date')),
                                     _int(args, 'days', 3, 1, 14),
                                     _int(args, 'limit', 5, 1, 10))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_week_review':
+        try:
+            end = str(args.get('end') or '').strip()
+            return tools.week_review(_day(end) if end else '',
+                                     _int(args, 'days', 5, 2, 20))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_market_review':

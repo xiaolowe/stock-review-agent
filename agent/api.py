@@ -49,6 +49,8 @@ from .schemas import (
     DaysOut,
     DisclosuresOut,
     ExtremesOut,
+    FeedbackIn,
+    FeedbackOut,
     HealthOut,
     KnowledgeOut,
     LadderOut,
@@ -80,6 +82,7 @@ from .schemas import (
     ThemeProfileOut,
     ThemeSeriesOut,
     UserOut,
+    WeekReviewOut,
 )
 
 
@@ -501,6 +504,20 @@ def get_theme_news(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@app.get('/tools/week_review', response_model=WeekReviewOut,
+         operation_id='get_week_review', tags=['tools'])
+def get_week_review(
+    end: DateQuery = '',
+    days: Annotated[int, Query(ge=2, le=20,
+                               description='回看交易日数')] = 5,
+):
+    """一周复盘：情绪/涨停统计、题材累计、最高板。"""
+    try:
+        return tools.week_review(end, days)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @app.get('/tools/market_review', response_model=MarketReviewOut,
          operation_id='get_market_review', tags=['tools'])
 def get_market_review(
@@ -737,6 +754,21 @@ def auth_redeem(body: RedeemIn, request: Request):
     user = accounts.user_by_id(user['id'])
     return {'membership_until': until, 'member': True,
             'quota': accounts.quota(user), 'message': '兑换成功'}
+
+
+@app.get('/admin/feedback/summary', tags=['admin'])
+def admin_feedback_summary(request: Request,
+                           days: Annotated[int, Query(ge=1, le=365)] = 7):
+    _require_admin(request)
+    return accounts.feedback_summary(days)
+
+
+@app.get('/admin/feedback', tags=['admin'])
+def admin_feedback(request: Request,
+                   days: Annotated[int, Query(ge=1, le=365)] = 7,
+                   limit: Annotated[int, Query(ge=1, le=500)] = 50):
+    _require_admin(request)
+    return {'items': accounts.feedback_list(days, limit)}
 
 
 @app.get('/admin/questions', response_model=AdminQuestionsOut,
@@ -1003,6 +1035,18 @@ def get_daily_report(date: DateQuery = ''):
 def chat_suggestions():
     """按最新交易日数据生成首屏可问的问题。"""
     return suggestions.build()
+
+
+@app.post('/feedback', response_model=FeedbackOut, tags=['agent'])
+def post_feedback(body: FeedbackIn, request: Request):
+    """回答反馈：匿名也可提交，有登录态时记到用户名下。"""
+    if body.rating not in (1, -1):
+        raise HTTPException(status_code=422, detail='rating 必须是 1 或 -1')
+    user = accounts.user_by_token(_token(request))
+    fid = accounts.feedback_put(
+        body.trace_id, body.question, body.answer, body.rating,
+        body.comment, user['id'] if user else None, body.source)
+    return {'ok': True, 'id': fid}
 
 
 @app.post('/chat', response_model=ChatOut, tags=['agent'])

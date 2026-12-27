@@ -1246,6 +1246,47 @@ def disclosures(query, end='', days=30, limit=8):
     }
 
 
+def week_review(end='', days=5):
+    """一周复盘：区间情绪/涨停统计、题材累计、最高板和最强一天。"""
+    day = _day(end)
+    days = max(2, min(int(days or 5), 20))
+    senti = series('sentiment', days=days, end=day)
+    limits = series('limit_up_count', days=days, end=day)
+    if not senti or not limits:
+        raise ValueError('该区间没有足够的复盘数据')
+    dates = [p['date'] for p in limits['points']]
+    by_theme = {}
+    max_board = 0
+    for d in dates:
+        for t in ranking(d)['themes']:
+            slot = by_theme.setdefault(t['theme'], {
+                'theme': t['theme'], 'total': 0, 'days': 0,
+                'max_board': 0, 'best_day': {'date': '', 'count': 0}})
+            slot['total'] += t['count']
+            slot['days'] += 1
+            slot['max_board'] = max(slot['max_board'], t['max_board'])
+            if t['count'] > slot['best_day']['count']:
+                slot['best_day'] = {'date': d, 'count': t['count']}
+            max_board = max(max_board, t['max_board'])
+    top = sorted(by_theme.values(),
+                 key=lambda x: (-x['total'], -x['max_board'], x['theme']))
+    points = limits['points']
+    best = max(points, key=lambda p: (p['value'], p['date']))
+    worst = min(points, key=lambda p: (p['value'], p['date']))
+    return {
+        'end': day,
+        'window': {'start': limits['start'], 'end': limits['end'],
+                   'days': len(points)},
+        'sentiment': senti,
+        'limit_up': {**limits,
+                     'total': sum(p['value'] for p in points)},
+        'top_themes': top[:5],
+        'max_board': max_board,
+        'best_day': {'date': best['date'], 'limit_up': best['value']},
+        'worst_day': {'date': worst['date'], 'limit_up': worst['value']},
+    }
+
+
 def market_review(day='', days=3, limit=8):
     """大盘复盘：情绪/排名/天梯/宽度 + 近几日市场资讯。资讯只是线索，不确认因果。"""
     day = _day(day)

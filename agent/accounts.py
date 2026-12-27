@@ -20,6 +20,80 @@ CACHE_VERSION = (os.environ.get('CACHE_VERSION')
                  or f'v1-{profile.current_name()}')
 
 
+def _cutoff(days):
+    return (datetime.now() - timedelta(days=max(1, int(days)))
+            ).strftime('%Y%m%d')
+
+
+def feedback_put(trace_id, question, answer, rating, comment='',
+                 user_id=None, source='web', day=''):
+    """记录一条回答反馈：rating=1 有帮助，-1 没帮助。"""
+    rating = int(rating)
+    if rating not in (1, -1):
+        raise ValueError('rating 必须是 1 或 -1')
+    day = str(day or datetime.now().strftime('%Y%m%d'))
+    conn = connect()
+    try:
+        cur = db.execute(
+            conn,
+            'INSERT INTO feedback(trace_id, user_id, day, question, answer, '
+            'rating, comment, source, created_at) '
+            'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (str(trace_id or '')[:64], user_id, day,
+             str(question or '')[:500], str(answer or '')[:8000],
+             rating, str(comment or '')[:500], str(source or 'web')[:16],
+             now_text()))
+        conn.commit()
+        return int(cur.lastrowid or 0)
+    finally:
+        conn.close()
+
+
+def feedback_list(days=7, limit=50):
+    conn = connect()
+    try:
+        rows = db.fetchall(
+            conn,
+            'SELECT id, trace_id, day, question, answer, rating, comment, '
+            'source, created_at FROM feedback WHERE day >= ? '
+            'ORDER BY id DESC LIMIT ?', (_cutoff(days), int(limit)))
+    finally:
+        conn.close()
+    for row in rows:
+        row['rating'] = int(row.get('rating') or 0)
+    return rows
+
+
+def feedback_summary(days=7):
+    cut = _cutoff(days)
+    conn = connect()
+    try:
+        rows = db.fetchall(
+            conn,
+            'SELECT day, rating, COUNT(*) AS n FROM feedback '
+            'WHERE day >= ? GROUP BY day, rating ORDER BY day', (cut,))
+        bad = db.fetchall(
+            conn,
+            'SELECT day, question, comment, created_at FROM feedback '
+            'WHERE day >= ? AND rating = -1 ORDER BY id DESC LIMIT 10', (cut,))
+    finally:
+        conn.close()
+    by_day = {}
+    up = down = 0
+    for row in rows:
+        n = int(row.get('n') or 0)
+        slot = by_day.setdefault(row['day'], {'day': row['day'],
+                                              'up': 0, 'down': 0})
+        if int(row.get('rating') or 0) == 1:
+            slot['up'] += n
+            up += n
+        else:
+            slot['down'] += n
+            down += n
+    return {'days': int(days), 'total': up + down, 'up': up, 'down': down,
+            'by_day': [by_day[d] for d in sorted(by_day)], 'recent_bad': bad}
+
+
 def now_text():
     return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 

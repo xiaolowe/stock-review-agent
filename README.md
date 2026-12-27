@@ -95,6 +95,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/theme_news?theme=&date=&days=&limit=` | 题材资讯缓存：标题、日期、媒体、原文链接（东财搜索，剔除模板稿） |
 | `GET /tools/market_news?date=&days=&limit=` | 市场级资讯：A股/大盘最近的报道（标题、媒体、链接） |
 | `GET /tools/market_review?date=&days=&limit=` | 大盘复盘：情绪、排名、天梯、宽度 + 市场资讯（不确认因果） |
+| `GET /tools/week_review?end=&days=` | 一周复盘：区间情绪/涨停统计、题材累计、最高板与最强一天 |
 | `GET /tools/disclosures?query=&date=&days=&limit=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接） |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
@@ -107,6 +108,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /report/{day}.md` | 下载某天的复盘报告（Markdown） |
 | `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
 | `POST /chat/stream` | 同一套逻辑的 SSE 版本：`delta` 片段、`step` 工具进度、`done` 最终结果 |
+| `POST /feedback` | 回答反馈：`{"rating": 1 或 -1, "question": ..., "answer": ..., "comment": ...}`，匿名可用 |
 | `GET /trace/{trace_id}` | 按 trace_id 返回这次请求的 span（页面上点 trace 展开） |
 | `GET /conversations` | 登录用户的最近会话列表（未登录返回空） |
 | `GET /conversations/{id}` | 会话消息（ID 不可猜，作为访问凭证） |
@@ -115,6 +117,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /auth/me` | 当前用户、会员状态与今日额度 |
 | `GET /admin/questions?day=&status=&limit=` | 最近提问：问题、工具、状态（ok/cached/fallback/error） |
 | `GET /admin/questions/summary?days=` | 提问汇总：状态分布、热门工具、重复问题、能力缺口关键词 |
+| `GET /admin/feedback?days=&limit=` | 最近回答反馈（需 `X-Admin-Token`） |
+| `GET /admin/feedback/summary?days=` | 反馈汇总：点赞/点踩、按日统计、最近差评 |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
 | `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
 | `GET /admin/codes` | 查看兑换码与使用状态 |
@@ -146,6 +150,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 页面走 `POST /chat/stream`（SSE）：先推工具进度，再逐段推回答，首字约 1.5 秒出现；
 浏览器不支持流式时自动退回 `POST /chat`。工具结果里的序列/排名会压成 `chart`
 （`type/title/labels/values/unit`），前端用 SVG 画折线和柱状图，模型不参与画图。
+每条回答下方有「有帮助 / 没帮助」按钮，点踩会连同问题、回答和 trace_id 记到
+`feedback` 表；管理端用 `/admin/feedback/summary` 按日查看。
 
 ## 会员与额度
 
@@ -325,14 +331,14 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
-.venv/bin/python eval/coverage.py     # 真实问法覆盖（89 题，无需 LLM key）
+.venv/bin/python eval/coverage.py     # 真实问法覆盖（90 题，无需 LLM key）
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
 PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版合规集（14 题）
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
 113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 89 题（C79 / R0 / X8 / M2）。
+由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
 2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
 补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
 资讯题 2/2、RAG 题 4/4；资讯题单跑参数 4/4、引用支持 4/4（`eval/run_agent.py --category rag`）。
@@ -448,5 +454,6 @@ agent 从数据目录读取（见上一节）。
   市场级资讯已接入 `get_market_news`（A股/大盘近几日报道）；
   公告与研报已接入 `get_disclosures`（近期涨停股公告 7 天、个股研报 30 天 + 全市场行业研报 30 天）；
   「为什么」类问题用 `get_market_review` / `get_theme_news` 给行情数据 + 资讯线索，
-  明确不确认因果。
+  明确不确认因果。RAG 的正文/片段检索、向量召回、事件归因与评测扩展已标记暂缓，
+  清单见 [docs/metrics.md](docs/metrics.md) 第八节。
 - P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

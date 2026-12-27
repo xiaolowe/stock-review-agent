@@ -1244,6 +1244,20 @@
           }
         }
       ]
+    },
+    {
+      "id": "c-week-01",
+      "class": "C",
+      "category": "week_review",
+      "question": "最近一周的复盘怎么样？",
+      "tools": [
+        {
+          "name": "get_week_review",
+          "params": {
+            "days": 5
+          }
+        }
+      ]
     }
   ]
 }

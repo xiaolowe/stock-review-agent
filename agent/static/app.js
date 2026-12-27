@@ -452,12 +452,62 @@
     return wrap;
   }
 
+  function addFeedback(bubble, data, question) {
+    const meta = bubble.querySelector('.meta');
+    if (!meta) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'feedback';
+    const label = document.createElement('span');
+    label.className = 'feedback-label';
+    label.textContent = '这条回答：';
+    const note = document.createElement('span');
+    note.className = 'feedback-note';
+    note.hidden = true;
+    const submit = async (rating) => {
+      up.disabled = true;
+      down.disabled = true;
+      try {
+        const r = await fetch('/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rating,
+            question,
+            answer: data.answer || '',
+            trace_id: data.trace_id || '',
+            source: 'web',
+          }),
+        });
+        if (!r.ok) throw new Error('反馈提交失败');
+        note.textContent = '已记录，谢谢';
+      } catch (err) {
+        note.textContent = '提交失败，稍后再试';
+        up.disabled = false;
+        down.disabled = false;
+      }
+      note.hidden = false;
+    };
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'ghost feedback-btn';
+    up.textContent = '有帮助';
+    up.addEventListener('click', () => submit(1));
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'ghost feedback-btn';
+    down.textContent = '没帮助';
+    down.addEventListener('click', () => submit(-1));
+    wrap.append(label, up, down, note);
+    meta.appendChild(wrap);
+  }
+
   function finish(bubble, data, question) {
     const md = bubble.querySelector('.md');
     md.innerHTML = renderMarkdown(data.answer || '（空回答）');
     [...bubble.querySelectorAll('.meta')].forEach((n) => n.remove());
     addMeta(bubble, data.steps,
             { trace_id: data.trace_id, usage: data.usage, cached: data.cached });
+    addFeedback(bubble, data, question);
     const chartNode = renderChart(data.chart);
     const meta = bubble.querySelector('.meta');
     if (chartNode && meta) bubble.insertBefore(chartNode, meta);
