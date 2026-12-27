@@ -218,3 +218,5 @@ def test_history_drawer_wired():
     assert 'historyList' in html
     assert 'review_history_v1' in js and 'openConversation' in js
     assert 'rememberConversation' in js
+    css = (root / 'style.css').read_text(encoding='utf-8')
+    assert '.history-mask[hidden]' in css

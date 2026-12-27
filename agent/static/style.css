@@ -439,6 +439,8 @@ textarea::placeholder { color: #62748c; }
 }
 
 
+.history-mask[hidden] { display: none; }
+
 .history-mask {
   position: fixed;
   inset: 0;
