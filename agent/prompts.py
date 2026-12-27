@@ -4,6 +4,7 @@
 The tools are deterministic; the LLM may choose tools and explain results, but
 it must not compute numbers itself or recommend trades.
 """
+from . import profile
 
 SYSTEM_PROMPT = """你是 A 股题材复盘助手，只做数据整理和解释。
 
@@ -62,3 +63,8 @@ SYSTEM_PROMPT = """你是 A 股题材复盘助手，只做数据整理和解释�
     不要改写标题；没有缓存时说明未检索到，并列出 available 里窗口内可查的题材。
     资讯只能说明「这段时间有哪些相关报道」，不能写成「某条新闻导致上涨」。
 34. 问大盘或整体为什么涨跌时，只能用数据拆解情绪四项或题材结构，不能虚构事件原因。"""
+
+
+def system_prompt(name=None):
+    """公共底稿 + 当前 profile 的补充片段（不复制整份提示词）。"""
+    return SYSTEM_PROMPT + profile.prompt_suffix(name)

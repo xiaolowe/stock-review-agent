@@ -13,7 +13,7 @@
 | [0009](0009-miniprogram-free-only.md) | 小程序不承载付费，付费留在网页/私域 | Accepted |
 | [0010](0010-multiturn-history.md) | 多轮追问由前端携带历史，缓存按历史分键 | Accepted |
 | [0011](0011-streaming-and-charts.md) | 流式用 SSE，图表由后端给数据点、前端画 SVG | Accepted |
-| [0012](0012-self-and-user-profiles.md) | 自用版与用户版共用一套代码，用 profile 区分 | Proposed |
+| [0012](0012-self-and-user-profiles.md) | 自用版与用户版共用一套代码，用 profile 区分 | Accepted |
 | [0013](0013-server-side-conversations.md) | 多轮会话存服务端，客户端只持会话 ID | Accepted |
 | [0014](0014-single-source-data-repo.md) | 共享代码与关键词表统一以取数项目为主源 | Accepted |
 | [0015](0015-news-cache-rag.md) | 题材资讯用缓存检索，不引入向量库 | Accepted |

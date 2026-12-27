@@ -6,14 +6,14 @@ schema 与 agent/api.py 的 HTTP 契约保持同名同参；调度直接调用 a
 """
 import json
 
-from . import knowledge, tools
+from . import knowledge, profile, tools
 
 
 class ToolError(Exception):
     """工具参数或数据问题；错误文本会原样交给模型，让它解释而不是编造。"""
 
 
-TOOLS = [
+ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
@@ -265,8 +265,9 @@ TOOLS = [
             'name': 'get_theme_news',
             'description': '查某题材近几日的资讯缓存：标题、日期、媒体和原文链接。'
                            '用于「为什么涨」「有什么消息/催化」类问题。'
-                           '资讯来自东方财富搜索并已剔除行情播报模板稿；只覆盖晚间出片抓取的'
-                           '部分热门题材和日期，没有缓存就直说未检索到，不要猜测原因。',
+                           '资讯来自东方财富搜索并已剔除行情播报模板稿；覆盖收盘后预热的'
+                           '近期热门题材（前 10 + 出片前 5），冷门题材或更早日期可能没有，'
+                           '没有缓存就直说未检索到，不要猜测原因。',
             'parameters': {
                 'type': 'object',
                 'properties': {
@@ -506,6 +507,16 @@ TOOLS = [
 ]
 
 
+def tools_for(name=None):
+    """按 profile 过滤后的工具 schema；用户版不拿到 LIVE_TOOLS。"""
+    return [t for t in ALL_TOOLS
+            if profile.is_allowed(t['function']['name'], name)]
+
+
+# 进程启动时裁剪一次；用户版部署不会把自用/实时工具交给模型。
+TOOLS = tools_for()
+
+
 def _day(date):
     day = str(date or '').strip()
     if not day:
@@ -566,6 +577,8 @@ def _metric(args):
 
 def dispatch(name, args):
     args = args or {}
+    if not profile.is_allowed(name):
+        raise ToolError(f'当前版本不提供工具：{name}')
     if name == 'list_days':
         return {'days': tools.available_days()}
     if name == 'get_sentiment':

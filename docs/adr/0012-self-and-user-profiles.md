@@ -1,7 +1,8 @@
 # ADR 0012：自用版与用户版共用一套代码，用 profile 区分
 
-- **状态**：Proposed（2026-12-26 规划，盘中数据落地时实施）
-- **相关**：`agent/api.py`、`agent/prompts.py`、`agent/tools.py`、`agent/llm.py`、数据采集脚本
+- **状态**：Accepted（2026-12-27 实施）
+- **日期**：2026-12-26 规划，2026-12-27 落地
+- **相关**：`agent/profile.py`、`agent/api.py`、`agent/prompts.py`、`agent/tool_specs.py`、`agent/tools.py`、`tests/test_profile.py`、数据采集脚本
 
 ## 背景
 
@@ -36,6 +37,18 @@ profile 至少包含：
 - **提示词**：`SYSTEM_PROMPT` 作为公共底稿，profile 只追加片段，不复制整份；
 - **评测**：金标集共用，另加一套「用户版合规集」（荐股诱导、预测诱导、实时误导），两版都要过拒答。
 
+### 实施（2026-12-27）
+
+- `agent/profile.py` 集中定义两套 profile：`LIVE_TOOLS`（当前为空，盘中数据落地后往里加）、
+  工具缓存 TTL、trace 默认值、提示词后缀；`PROFILE` 未设置按 `self`，未知值直接报错（fail closed）。
+- 启动时 `tool_specs.tools_for(profile)` 裁剪工具 schema；`dispatch` 再校验一次；
+  `api.py` 启动后移除未开放工具的 `/tools/*` 路由，用户版直接 404，OpenAPI 里也不出现。
+- `prompts.system_prompt()` = 公共底稿 + profile 后缀，不复制整份提示词。
+- 用户版提示词追加合规段（不荐股/不预测/数据截止日期/免责声明），自用版追加数据事实补充；
+  `SHOW_TRACE` 不显式设置时自用开、用户关。
+- 当前所有 27 个工具都是复盘类，两版工具集合暂时相同；隔离机制用「把某工具登记为 live」
+  的单测验证，盘中工具落地时只需改 `LIVE_TOOLS`。
+
 ## 备选方案
 
 - **两个仓库/两条分支**：隔离彻底，但工具与提示词会漂移，修一个 bug 要改两处，评测不可比。
@@ -47,10 +60,14 @@ profile 至少包含：
 - profile 分支会增加配置项，测试要覆盖两套组合（至少 self+live、user+review 两种）。
 - 数据授权问题不会因为架构解决，只是把「哪些数据能给用户」收敛成一处配置，方便届时关掉。
 
-## 证据（规划阶段）
+## 证据
 
 - 现有拒答评测 6 题、AI 内容标识、免责声明已在用户版路径上；
-- 流式输出与图表已按「一套后端、多种前端」实现，可复用。
+- 流式输出与图表已按「一套后端、多种前端」实现，可复用；
+- 2026-12-27：179 条测试通过；单测覆盖工具裁剪、dispatch 拦截、提示词后缀、trace/TTL 默认值；
+- 用子进程模拟「`get_theme_news` 登记为 live + `PROFILE=user`」：Schema 少一个工具、
+  `/tools/theme_news` 的 OpenAPI 路径消失、请求 404、trace 默认关、TTL 3600；
+- `PROFILE=user` 跑拒答题 6/6 通过（P95 6.76s）。
 
 ## 何时重审
 

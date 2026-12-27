@@ -26,7 +26,7 @@ from fastapi.responses import (FileResponse, JSONResponse,
 from opentelemetry.trace import Status, StatusCode
 
 from . import (accounts, chart, conversations, daily_report, knowledge,
-               suggestions, tools)
+               profile, suggestions, tools)
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .agent import run_stream as agent_run_stream
@@ -173,8 +173,8 @@ IP_DAILY = int(os.environ.get('IP_DAILY', '30'))
 # 白名单 IP 不受每日限额（自用/运维），逗号分隔
 IP_ALLOW = {x.strip() for x in (os.environ.get('IP_ALLOW') or '').split(',')
             if x.strip()}
-# 页面上是否显示 trace（自用时排查问题用；用户版设 SHOW_TRACE=0 关掉）
-SHOW_TRACE = os.environ.get('SHOW_TRACE', '1') == '1'
+# 页面上是否显示 trace：显式 SHOW_TRACE 优先，未设置时自用开、用户关
+SHOW_TRACE = profile.trace_visible()
 
 
 def _ip_quota(request: Request):
@@ -1028,3 +1028,18 @@ def chat(body: ChatIn, request: Request):
             'quota': accounts.quota(user) if user else None,
             'chart': chart.build(out.get('trace')),
             'conversation_id': cid}
+
+
+def _drop_disallowed_tool_routes():
+    """PROFILE=user 时，未开放的工具连路由都不注册（404，而不是 403）。"""
+    from .tool_specs import ALL_TOOLS
+    allowed = {t['function']['name'] for t in ALL_TOOLS
+               if profile.is_allowed(t['function']['name'])}
+    app.router.routes = [
+        r for r in app.router.routes
+        if not (getattr(r, 'path', '').startswith('/tools/')
+                and getattr(r, 'name', '') not in allowed)
+    ]
+
+
+_drop_disallowed_tool_routes()

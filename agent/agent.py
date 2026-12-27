@@ -18,8 +18,7 @@ import time
 
 from opentelemetry.trace import Status, StatusCode
 
-from . import llm
-from .prompts import SYSTEM_PROMPT
+from . import llm, prompts
 from .tool_specs import TOOLS, ToolError, dispatch, tool_result_content
 from .tracing import (context_of, detached_span, span, span_trace_id,
                       trace_id)
@@ -59,7 +58,7 @@ def _finish_root(root, answer, steps, usage, ok=True):
 
 
 def build_messages(question, system_prompt=None, history=None):
-    system = system_prompt or SYSTEM_PROMPT
+    system = system_prompt or prompts.system_prompt()
     turns = [t for t in (history or []) if t.get('content')][-8:]
     if turns:
         system += ('\n\n当前是连续对话：用户可能在追问上文。先结合历史理解指代和省略'

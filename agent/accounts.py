@@ -10,12 +10,14 @@ import re
 import secrets
 from datetime import datetime, timedelta
 
-from . import db
+from . import db, profile
 
 FREE_DAILY = int(os.environ.get('FREE_DAILY', '10'))
 MEMBER_DAILY = int(os.environ.get('MEMBER_DAILY', '50'))
 SESSION_DAYS = 30
-CACHE_VERSION = os.environ.get('CACHE_VERSION', 'v1')
+# 缓存 key 带 profile：同一台机器换 PROFILE 时不会复用另一版的回答。
+CACHE_VERSION = (os.environ.get('CACHE_VERSION')
+                 or f'v1-{profile.current_name()}')
 
 
 def now_text():
