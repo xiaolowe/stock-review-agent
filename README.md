@@ -57,7 +57,7 @@ python -m agent.cli members --theme 机器人 --date 20261216
 # Swagger: http://127.0.0.1:8010/docs
 ```
 
-工具层对日级结果做 300 秒 TTL 缓存（`TOOLS_CACHE_TTL` 可改），每个 worker
+工具层对日级结果做 TTL 缓存（自用默认 300 秒、用户版默认 1 小时，`TOOLS_CACHE_TTL` 可改），每个 worker
 启动时预热；日更文件更新后最多等一个 TTL 刷新。100 并发、2000 请求压测：
 QPS 176.8，P95 1.49s，成功率 100%。
 
@@ -263,7 +263,10 @@ docker run -p 8012:8012 \
 
 - `daily_run.sh` 收盘后自动 rsync 代码到这里并 `systemctl restart stock-agent`，同时同步
   `sentiment.csv`；设 `SKIP_AGENT_DEPLOY=1` 可跳过。
-- `SHOW_TRACE`：页面上是否显示 trace（默认 1）；给用户用的版本设 0，回答里不再返回 trace_id，`/trace/*` 也返回 404。
+- `PROFILE`：`self`（默认，全部工具、trace 默认开、缓存 300 秒）或 `user`
+  （只开放复盘工具、trace 默认关、提示词追加合规段、缓存 1 小时）。两版共用一套代码，
+  不 fork；用户版部署必须显式设 `PROFILE=user`。
+- `SHOW_TRACE`：页面上是否显示 trace；显式设置优先，不设时自用开、用户关；关掉后回答里不再返回 trace_id，`/trace/*` 也返回 404。
 - `IP_ALLOW`：白名单 IP（逗号分隔），不受 `IP_DAILY` 限制，用于自用和运维。
 - 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
   防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
@@ -326,7 +329,7 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 88 题（C74 / R4 / X8 / M2）。
 2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
 补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
-资讯题 2/2、RAG 题 4/4（有引用或明确说明未检索到）。
+资讯题 2/2、RAG 题 4/4；资讯题单跑参数 4/4、引用支持 4/4（`eval/run_agent.py --category rag`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
 
 GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
@@ -433,6 +436,6 @@ agent 从数据目录读取（见上一节）。
 
 - P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
-  题材资讯缓存已接入 `get_theme_news`（标题/媒体/原文链接，只覆盖出片抓取的题材和日期）；
+  题材资讯缓存已接入 `get_theme_news`（标题/媒体/原文链接；收盘预热前 10、出片补前 5，保留 45 天）；
   公告/研报语料与大盘事件归因仍未接入。
 - P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

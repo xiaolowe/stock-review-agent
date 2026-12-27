@@ -26,11 +26,14 @@ for _d in ('core', 'fetch', 'analysis'):
 from sentiment_util import sentiment as _sentiment  # noqa: E402
 import theme_breadth as _breadth  # noqa: E402
 
+from . import profile  # noqa: E402
+
 DATA = os.path.join(ROOT, 'data')
 SNAPSHOT = os.path.join(DATA, 'limit_up_snapshots.csv')
 
 # 读数结果按天缓存；日更文件更新后最多等 TTL 再刷新。
-_CACHE_TTL = float(os.environ.get('TOOLS_CACHE_TTL', '300'))
+# 自用版默认 300 秒（未来盘中会变），用户版默认 1 小时（收盘数据不变）。
+_CACHE_TTL = profile.tools_cache_ttl()
 _CACHE = {}
 _CACHE_LOCKS = defaultdict(threading.Lock)
 
@@ -1003,8 +1006,9 @@ def _news_digest(text, n=120):
 def theme_news(theme, date='', days=3, limit=5):
     """某题材近 days 个自然日的资讯（读取数项目生成的 news_cache）。
 
-    只读缓存、不联网。缓存由晚间出片时按当天热门题材抓取，因此不是全量，
-    也不覆盖每个题材和日期；返回条目带原文链接，方便回答时引用。
+    只读缓存、不联网。缓存由数据项目收盘后按热门前 10 题材预热（出片侧也会
+    补前 5），保留 45 天；冷门题材或更早日期可能没有。返回条目带原文链接，
+    方便回答时引用。
     """
     query = str(theme or '').strip()
     if not query:

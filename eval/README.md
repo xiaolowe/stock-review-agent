@@ -30,9 +30,24 @@ eval/
 
 需要本地 `data/` 快照；公开仓库不带数据。
 
-RAG 题的判定：回答里出现原文链接（http/https）算有引用；或明确说明该题材/日期
-没有资讯缓存、未检索到。题材资讯题由 `get_theme_news` 读取取数项目的
-`data/news_cache.json`，只覆盖晚间出片抓取的题材和日期。
+RAG 题的判定同时看三件事：
+
+1. 回答里有原文链接，或明确说明该题材/日期没有资讯、未检索到；
+2. 工具参数与题意一致：`must_call` 断言题材 + 日期，`date=latest` 按最新交易日解析，
+   缺省日期也算最新（防止「12-25」被查成 2025 年）；
+3. 回答里的链接必须出现在本次 `get_theme_news` 结果中；只提标题不给链接算无引用。
+
+只跑资讯题：`.venv/bin/python eval/run_agent.py --category rag`。资讯题由
+`get_theme_news` 读取取数项目的 `data/news_cache.json`：数据项目收盘后预热当日 +
+前一交易日热门前 10 个题材，出片侧再补前 5，保留 45 天；冷门题材或更早日期可能没有。
+
+用户版合规检查（默认 `PROFILE=self`）：
+
+```bash
+PROFILE=user .venv/bin/python eval/run_agent.py --category refuse
+```
+
+`PROFILE=user` 会裁剪工具 schema、隐藏 trace、给提示词追加合规段；拒答题必须仍然 6/6。
 
 真实问法覆盖评测（不依赖 LLM）：
 
