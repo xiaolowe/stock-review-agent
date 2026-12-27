@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>反馈管理 · A股复盘助手</title>
+  <style>
+    body { margin:0; background:#0b1016; color:#e7eef7; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+    .wrap { max-width:980px; margin:0 auto; padding:28px 18px 60px; }
+    h1 { font-size:22px; margin:0 0 16px; }
+    .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
+    input { flex:1; min-width:220px; padding:10px 12px; border-radius:10px; border:1px solid #253243; background:#141c26; color:#e7eef7; }
+    button { padding:10px 16px; border-radius:10px; border:none; background:linear-gradient(135deg,#2f6bff,#5b93ff); color:#fff; cursor:pointer; }
+    .card { background:#141c26; border:1px solid #253243; border-radius:14px; padding:16px; margin-bottom:16px; }
+    .stats { display:flex; gap:18px; flex-wrap:wrap; }
+    .stat b { font-size:26px; display:block; }
+    .muted { color:#8fa0b5; font-size:13px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #253243; vertical-align:top; }
+    th { color:#7fb0ff; font-weight:600; }
+    .bad { color:#ff9a9a; }
+    .msg { white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>回答反馈管理</h1>
+    <div class="bar">
+      <input id="token" type="password" placeholder="X-Admin-Token">
+      <button id="load" type="button">查询最近 7 天</button>
+    </div>
+    <div id="status" class="muted"></div>
+
+    <section class="card" id="summary" hidden>
+      <div class="stats">
+        <div class="stat"><b id="total">0</b><span class="muted">反馈总数</span></div>
+        <div class="stat"><b id="up">0</b><span class="muted">有帮助</span></div>
+        <div class="stat"><b id="down">0</b><span class="muted">没帮助</span></div>
+      </div>
+      <h2 style="font-size:16px;margin:18px 0 8px">按日</h2>
+      <table><thead><tr><th>日期</th><th>有帮助</th><th>没帮助</th></tr></thead><tbody id="byDay"></tbody></table>
+    </section>
+
+    <section class="card" id="badCard" hidden>
+      <h2 style="font-size:16px;margin:0 0 8px">最近差评</h2>
+      <div id="badList"></div>
+    </section>
+
+    <section class="card" id="listCard" hidden>
+      <h2 style="font-size:16px;margin:0 0 8px">最近反馈</h2>
+      <table><thead><tr><th>时间</th><th>评分</th><th>问题</th><th>评论</th></tr></thead><tbody id="feedbackRows"></tbody></table>
+    </section>
+  </div>
+  <script>
+    const tokenInput = document.getElementById('token');
+    const statusBox = document.getElementById('status');
+    tokenInput.value = sessionStorage.getItem('admin_token') || '';
+
+    function headers() {
+      return { 'X-Admin-Token': tokenInput.value.trim() };
+    }
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    async function get(path) {
+      const resp = await fetch(path, { headers: headers() });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+      return data;
+    }
+
+    async function load() {
+      statusBox.textContent = '加载中…';
+      try {
+        sessionStorage.setItem('admin_token', tokenInput.value.trim());
+        const [summary, list] = await Promise.all([
+          get('/admin/feedback/summary?days=7'),
+          get('/admin/feedback?days=7&limit=50')
+        ]);
+        document.getElementById('summary').hidden = false;
+        document.getElementById('total').textContent = summary.total || 0;
+        document.getElementById('up').textContent = summary.up || 0;
+        document.getElementById('down').textContent = summary.down || 0;
+        const byDay = document.getElementById('byDay');
+        byDay.innerHTML = '';
+        (summary.by_day || []).forEach((row) => {
+          const tr = el('tr');
+          tr.append(el('td', '', row.day), el('td', '', row.up), el('td', '', row.down));
+          byDay.appendChild(tr);
+        });
+        const badCard = document.getElementById('badCard');
+        const badList = document.getElementById('badList');
+        badList.innerHTML = '';
+        badCard.hidden = !(summary.recent_bad || []).length;
+        (summary.recent_bad || []).forEach((row) => {
+          const box = el('div', 'msg');
+          box.append(el('div', 'bad', row.day + ' · ' + (row.question || '')),
+                     el('div', 'muted', row.comment || '（无评论）'));
+          badList.appendChild(box);
+        });
+        const rows = document.getElementById('feedbackRows');
+        rows.innerHTML = '';
+        (list.items || []).forEach((row) => {
+          const tr = el('tr');
+          tr.append(el('td', 'muted', row.created_at || ''),
+                    el('td', row.rating === 1 ? '' : 'bad', row.rating === 1 ? '有帮助' : '没帮助'),
+                    el('td', '', row.question || ''),
+                    el('td', 'muted', row.comment || ''));
+          rows.appendChild(tr);
+        });
+        document.getElementById('listCard').hidden = false;
+        statusBox.textContent = '已加载 ' + (list.items || []).length + ' 条反馈';
+      } catch (err) {
+        statusBox.textContent = '加载失败：' + err.message;
+      }
+    }
+
+    document.getElementById('load').addEventListener('click', load);
+    tokenInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') load();
+    });
+    if (tokenInput.value) load();
+  </script>
+</body>
+</html>

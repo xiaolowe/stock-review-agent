@@ -27,6 +27,13 @@ jobs:
       - name: Unit tests
         run: python -m pytest -q
 
+      - name: Miniprogram JS syntax
+        run: |
+          for f in $(find miniprogram -name '*.js'); do node --check "$f"; done
+
+      - name: Legal pages present
+        run: test -f agent/static/privacy.html && test -f agent/static/terms.html
+
       # 公开仓库不带行情数据；有数据时（自助机/私有 runner）额外跑回归门禁
       - name: Golden + coverage regression
         run: |

@@ -55,3 +55,13 @@ def test_admin_usage_summary(admin):
     assert d['total_tokens'] == 100
     assert d['cache_hits'] == 1
     assert d['rows'][0]['user_id'] == 1
+
+
+def test_admin_feedback_ui_page():
+    from pathlib import Path
+    html = (Path(__file__).resolve().parents[1] / 'agent' / 'static' /
+            'admin.html').read_text(encoding='utf-8')
+    assert '/admin/feedback/summary' in html
+    assert '/admin/feedback' in html
+    assert 'X-Admin-Token' in html
+    assert 'feedbackRows' in html

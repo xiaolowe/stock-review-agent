@@ -11,10 +11,12 @@
     python -m agent.agent "..." --trace
 """
 import argparse
+import contextvars
 import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from opentelemetry.trace import Status, StatusCode
 
@@ -26,6 +28,10 @@ from .tracing import (context_of, detached_span, span, span_trace_id,
 DEFAULT_BASE = llm.DEFAULT_DEEPSEEK_BASE
 DEFAULT_MODEL = llm.DEFAULT_DEEPSEEK_MODEL
 FALLBACK_EMPTY = '工具调用超过上限，且模型未返回可用回答。'
+try:
+    TOOL_CONCURRENCY = max(1, int(os.environ.get('TOOL_CONCURRENCY', '4')))
+except ValueError:
+    TOOL_CONCURRENCY = 4
 
 
 def api_key():
@@ -73,6 +79,52 @@ def build_messages(question, system_prompt=None, history=None):
 
 
 
+
+
+
+def _tool_call(call, step):
+    """执行一个工具调用；同一个模型步内的多个调用可以并发。"""
+    name = (call.get('function') or {}).get('name') or ''
+    raw = (call.get('function') or {}).get('arguments') or '{}'
+    t0 = time.perf_counter()
+    with span(f'tool.{name or "unknown"}',
+              **{'tool.name': name, 'tool.step': step,
+                 'tool.arguments': raw}) as tool_span:
+        try:
+            args = json.loads(raw) if isinstance(raw, str) else raw
+            result = dispatch(name, args)
+            ok, error = True, None
+        except (json.JSONDecodeError, ToolError) as e:
+            args, result, ok = raw, None, False
+            error = f'{type(e).__name__}: {e}'
+        except Exception as e:  # noqa: BLE001
+            args, result, ok = raw, None, False
+            error = f'{type(e).__name__}: {e}'
+        elapsed = round((time.perf_counter() - t0) * 1000, 1)
+        content = (tool_result_content(result) if ok
+                   else tool_result_content({'error': error}))
+        tool_span.set_attribute('tool.ok', ok)
+        tool_span.set_attribute('tool.latency_ms', elapsed)
+        tool_span.set_attribute('tool.result_bytes',
+                                len(content.encode('utf-8')))
+        if error:
+            tool_span.set_attribute('tool.error', error)
+        tool_span.set_status(Status(
+            StatusCode.OK if ok else StatusCode.ERROR, error or ''))
+    return {'step': step, 'tool': name, 'args': args, 'ok': ok,
+            'error': error, 'latency_ms': elapsed, 'result': result,
+            'content': content, 'call_id': call.get('id') or ''}
+
+
+def _run_tool_calls(calls, step):
+    calls = list(calls)
+    if len(calls) <= 1 or TOOL_CONCURRENCY <= 1:
+        return [_tool_call(call, step) for call in calls]
+    workers = min(TOOL_CONCURRENCY, len(calls))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(contextvars.copy_context().run,
+                               _tool_call, call, step) for call in calls]
+        return [future.result() for future in futures]
 
 def _policy_gate(question, answer, model, usage):
     """用户版可选合规闸门；返回 (answer, meta)，默认关闭。"""
@@ -147,43 +199,13 @@ def run(question, model=None, max_steps=4, chat_fn=None,
                         out['policy'] = policy_meta
                     return out
 
-                for call in calls:
-                    name = (call.get('function') or {}).get('name') or ''
-                    raw = (call.get('function') or {}).get('arguments') or '{}'
-                    t0 = time.perf_counter()
-                    with span(f'tool.{name or "unknown"}',
-                              **{'tool.name': name, 'tool.step': step,
-                                 'tool.arguments': raw}) as tool_span:
-                        try:
-                            args = (json.loads(raw) if isinstance(raw, str)
-                                    else raw)
-                            result = dispatch(name, args)
-                            ok, error = True, None
-                        except (json.JSONDecodeError, ToolError) as e:
-                            args, result, ok = raw, None, False
-                            error = f'{type(e).__name__}: {e}'
-                        except Exception as e:  # 数据文件缺失等
-                            args, result, ok = raw, None, False
-                            error = f'{type(e).__name__}: {e}'
-                        elapsed = round((time.perf_counter() - t0) * 1000, 1)
-                        content = (tool_result_content(result) if ok
-                                   else tool_result_content({'error': error}))
-                        tool_span.set_attribute('tool.ok', ok)
-                        tool_span.set_attribute('tool.latency_ms', elapsed)
-                        tool_span.set_attribute(
-                            'tool.result_bytes', len(content.encode('utf-8')))
-                        if error:
-                            tool_span.set_attribute('tool.error', error)
-                        tool_span.set_status(Status(
-                            StatusCode.OK if ok else StatusCode.ERROR,
-                            error or ''))
-                    trace.append({'step': step, 'tool': name, 'args': args,
-                                  'ok': ok, 'error': error,
-                                  'latency_ms': elapsed,
-                                  'result': result})
+                for rec in _run_tool_calls(calls, step):
+                    trace.append({key: rec[key] for key in
+                                  ('step', 'tool', 'args', 'ok', 'error',
+                                   'latency_ms', 'result')})
                     messages.append({'role': 'tool',
-                                     'tool_call_id': call.get('id') or '',
-                                     'content': content})
+                                     'tool_call_id': rec['call_id'],
+                                     'content': rec['content']})
 
         # 工具步数耗尽：禁用工具，强制模型基于已有结果收口。
         messages.append({
@@ -304,44 +326,22 @@ def run_stream(question, model=None, max_steps=4, history=None,
                 return
 
             messages.append(_tool_call_message(calls))
+            stream_calls = []
             for idx in sorted(calls):
                 call = calls[idx]
-                name = call['name'] or ''
-                raw = call['arguments'] or '{}'
-                t0 = time.perf_counter()
-                with detached_span(f'tool.{name or "unknown"}',
-                                   holder.get('ctx'),
-                                   **{'tool.name': name, 'tool.step': step,
-                                      'tool.arguments': raw}) as tool_span:
-                    try:
-                        args = json.loads(raw) if isinstance(raw, str) else raw
-                        result = dispatch(name, args)
-                        ok, error = True, None
-                    except (json.JSONDecodeError, ToolError) as e:
-                        args, result, ok = raw, None, False
-                        error = f'{type(e).__name__}: {e}'
-                    except Exception as e:  # noqa: BLE001
-                        args, result, ok = raw, None, False
-                        error = f'{type(e).__name__}: {e}'
-                    elapsed = round((time.perf_counter() - t0) * 1000, 1)
-                    payload = (tool_result_content(result) if ok
-                               else tool_result_content({'error': error}))
-                    tool_span.set_attribute('tool.ok', ok)
-                    tool_span.set_attribute('tool.latency_ms', elapsed)
-                    tool_span.set_attribute(
-                        'tool.result_bytes', len(payload.encode('utf-8')))
-                    if error:
-                        tool_span.set_attribute('tool.error', error)
-                    tool_span.set_status(Status(
-                        StatusCode.OK if ok else StatusCode.ERROR, error or ''))
-                trace.append({'step': step, 'tool': name, 'args': args,
-                              'ok': ok, 'error': error, 'latency_ms': elapsed,
-                              'result': result})
+                stream_calls.append({'id': call['id'] or f'call_{idx}',
+                                     'function': {'name': call['name'],
+                                                  'arguments': call['arguments']}})
+            for rec in _run_tool_calls(stream_calls, step):
+                trace.append({key: rec[key] for key in
+                              ('step', 'tool', 'args', 'ok', 'error',
+                               'latency_ms', 'result')})
                 messages.append({'role': 'tool',
-                                 'tool_call_id': call['id'] or f'call_{idx}',
-                                 'content': payload})
-                yield {'type': 'step', 'step': step, 'tool': name, 'ok': ok,
-                       'latency_ms': elapsed, 'error': error}
+                                 'tool_call_id': rec['call_id'],
+                                 'content': rec['content']})
+                yield {'type': 'step', 'step': step, 'tool': rec['tool'],
+                       'ok': rec['ok'], 'latency_ms': rec['latency_ms'],
+                       'error': rec['error']}
 
         messages.append({
             'role': 'user',

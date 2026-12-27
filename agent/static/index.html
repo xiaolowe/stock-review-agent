@@ -19,6 +19,7 @@
       <div class="top-actions">
         <span class="day-badge" id="latestDay">数据加载中…</span>
         <button class="ghost" id="reportBtn" type="button">今日复盘</button>
+        <button class="ghost" id="historyBtn" type="button">历史</button>
         <button class="ghost" id="clearBtn" type="button">清空对话</button>
       </div>
     </header>
@@ -50,6 +51,15 @@
         <button class="send" id="sendBtn" type="submit">发送</button>
       </form>
       <p class="footnote">数据来自本地收盘快照；输出不构成投资建议。 <a href="/static/privacy.html">隐私保护指引</a> · <a href="/static/terms.html">用户协议</a></p>
+    </div>
+  </div>
+  <div class="history-mask" id="historyMask" hidden>
+    <div class="history-panel">
+      <div class="history-head">
+        <span>历史对话</span>
+        <button class="ghost" id="historyClose" type="button">关闭</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
     </div>
   </div>
   <script src="/static/app.js?v=3"></script>

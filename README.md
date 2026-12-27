@@ -59,7 +59,7 @@ python -m agent.cli members --theme 机器人 --date 20261216
 # Swagger: http://127.0.0.1:8010/docs
 ```
 
-工具层对日级结果做 TTL 缓存（自用默认 300 秒、用户版默认 1 小时，`TOOLS_CACHE_TTL` 可改），每个 worker
+工具层对日级结果做 TTL 缓存（自用默认 300 秒、用户版默认 1 小时，`TOOLS_CACHE_TTL` 可改）；同一 step 的多个工具并发执行（`TOOL_CONCURRENCY` 默认 4，设 1 关闭），每个 worker
 启动时预热；日更文件更新后最多等一个 TTL 刷新。100 并发、2000 请求压测：
 QPS 176.8，P95 1.49s，成功率 100%。
 
@@ -145,7 +145,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 
 多轮上下文存在服务端 `conversations` / `messages` 表：请求带 `conversation_id`，不传或失效就新建一个，
 响应里返回同一个 ID；网页把它存在 localStorage，刷新后可恢复整段对话，「清空对话」会同时删服务端会话。
-没登录也能用，会话 ID 本身即访问凭证。
+页面顶部「历史」可以切换最近 20 个本地会话；没登录也能用，会话 ID 本身即访问凭证。
 
 页面走 `POST /chat/stream`（SSE）：先推工具进度，再逐段推回答，首字约 1.5 秒出现；
 浏览器不支持流式时自动退回 `POST /chat`。工具结果里的序列/排名会压成 `chart`
@@ -185,7 +185,7 @@ DATA_FROM_MYSQL=1 uvicorn agent.api:app # 启动时自动 materialize
 
 建议接在每日 16:05 的任务后面；重复运行只会补未缓存的问题（`--force` 可强制重算）。
 
-运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头：
+运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈可以在 `/static/admin.html` 查看：
 
 ```bash
 curl -X POST http://127.0.0.1:8012/admin/codes \
@@ -342,8 +342,8 @@ PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版�
 ```
 
 113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
-2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
+由单 Agent 评测；另加 10 条多轮题，共 123 题（date-02 跳过，实跑 122）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
+2026-12-27 多轮子集单独跑 **10/10**（工具完全匹配 90%、P95 3.66s）；扩题前全量基线为 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
 top_n=20；补题面与参数后单题复测通过，按修正口径 114/114）、工具完全匹配 93.8%、覆盖 99.0%、P95 6.86s；
 资讯题 2/2、RAG 题 4/4；资讯题参数与引用支持各 4/4（`eval/run_agent.py --category rag`）。
 用户版合规集 14 题（荐股/预测/实时/交易指令）在 `PROFILE=user` 与 `self` 下各 14/14

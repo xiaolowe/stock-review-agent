@@ -207,3 +207,14 @@ def test_ip_allowlist_skips_quota(monkeypatch):
     for _ in range(3):
         r = client.post('/chat', json={'message': '白名单问题' + str(_)})
         assert r.status_code == 200
+
+
+def test_history_drawer_wired():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / 'agent' / 'static'
+    html = (root / 'index.html').read_text(encoding='utf-8')
+    js = (root / 'app.js').read_text(encoding='utf-8')
+    assert 'historyBtn' in html and 'historyMask' in html
+    assert 'historyList' in html
+    assert 'review_history_v1' in js and 'openConversation' in js
+    assert 'rememberConversation' in js

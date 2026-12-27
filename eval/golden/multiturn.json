@@ -8,12 +8,30 @@
       "question": "其中最冷的是哪天？",
       "status": "ready",
       "history": [
-        {"role": "user", "content": "最近 5 个交易日的情绪趋势如何？"},
-        {"role": "assistant", "content": "情绪温度从 12-21 的 46.3 分回落到 12-22 的 15.5，12-23 回到 33.0，12-24 升到 56.6，12-25 掉到 9.0（冰点）。"}
+        {
+          "role": "user",
+          "content": "最近 5 个交易日的情绪趋势如何？"
+        },
+        {
+          "role": "assistant",
+          "content": "情绪温度从 12-21 的 46.3 分回落到 12-22 的 15.5，12-23 回到 33.0，12-24 升到 56.6，12-25 掉到 9.0（冰点）。"
+        }
       ],
       "steps": [
-        {"tool": "get_extremes", "params": {"days": 5, "metric": "sentiment", "order": "bottom"},
-         "checks": [{"path": "points[0].value", "value": 9.0}]}
+        {
+          "tool": "get_extremes",
+          "params": {
+            "days": 5,
+            "metric": "sentiment",
+            "order": "bottom"
+          },
+          "checks": [
+            {
+              "path": "points[0].value",
+              "value": 9.0
+            }
+          ]
+        }
       ]
     },
     {
@@ -22,12 +40,304 @@
       "question": "那前一天呢？",
       "status": "ready",
       "history": [
-        {"role": "user", "content": "2026-12-25 的情绪温度是多少？"},
-        {"role": "assistant", "content": "2026-12-25 情绪温度 9.0 分，处于冰点，近一年分位 1.2%。"}
+        {
+          "role": "user",
+          "content": "2026-12-25 的情绪温度是多少？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 情绪温度 9.0 分，处于冰点，近一年分位 1.2%。"
+        }
       ],
       "steps": [
-        {"tool": "get_sentiment", "params": {"date": "20261224"},
-         "checks": [{"path": "score", "value": 56.6}, {"path": "label", "value": "温和"}]}
+        {
+          "tool": "get_sentiment",
+          "params": {
+            "date": "20261224"
+          },
+          "checks": [
+            {
+              "path": "score",
+              "value": 56.6
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-03",
+      "category": "multi",
+      "question": "它近 10 日的涨停成员有多少只？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 机器人题材涨停几家、排名第几？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 机器人题材涨停 2 家，题材排名第 6，最高 4 板。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_members",
+          "params": {
+            "theme": "机器人",
+            "date": "20261225",
+            "window": 10
+          },
+          "checks": [
+            {
+              "path": "members.length",
+              "value": 88
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-04",
+      "category": "multi",
+      "question": "4 板的有哪几只？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 的连板天梯最高几板？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 连板天梯最高 4 板，共 4 只。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_ladder",
+          "params": {
+            "date": "20261225",
+            "top_n": 10
+          },
+          "checks": [
+            {
+              "path": "levels.0.stocks.0.name",
+              "value": "广东鸿图"
+            },
+            {
+              "path": "levels.1.stocks.0.name",
+              "value": "恒宝股份"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-05",
+      "category": "multi",
+      "question": "不是 12-25，我说的是 12-24，情绪多少？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 情绪温度是多少？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 情绪温度 9.0，冰点。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "params": {
+            "date": "20261224"
+          },
+          "checks": [
+            {
+              "path": "score",
+              "value": 56.6
+            },
+            {
+              "path": "label",
+              "value": "温和"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-06",
+      "category": "multi",
+      "question": "那再往前一天呢？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-24 情绪温度是多少？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-24 情绪温度 56.6，温和。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_sentiment",
+          "params": {
+            "date": "20261223"
+          },
+          "checks": [
+            {
+              "path": "score",
+              "value": 33.0
+            },
+            {
+              "path": "label",
+              "value": "低迷"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-07",
+      "category": "multi",
+      "question": "它有几只票有资金流数据？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 资金流入最多的题材是哪个？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 资金净流入最多的是网络安全 / 数据。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_money_flow",
+          "params": {
+            "date": "20261225",
+            "theme": "网络安全 / 数据"
+          },
+          "checks": [
+            {
+              "path": "covered",
+              "value": 4
+            },
+            {
+              "path": "themes.0.n",
+              "value": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-08",
+      "category": "multi",
+      "question": "它有几家涨停？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 题材排名第一是谁？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 题材排名第一是储能 / 新能源。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_ranking",
+          "params": {
+            "date": "20261225"
+          },
+          "checks": [
+            {
+              "path": "themes.0.theme",
+              "value": "储能 / 新能源"
+            },
+            {
+              "path": "themes.0.count",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-09",
+      "category": "multi",
+      "question": "哪只票开板次数最多？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 的炸板多不多？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 炸板 15 家，炸板率 38.5%。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_breaks",
+          "params": {
+            "date": "20261225"
+          },
+          "checks": [
+            {
+              "path": "stocks.0.name",
+              "value": "联域股份"
+            },
+            {
+              "path": "stocks.0.opens",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m-10",
+      "category": "multi",
+      "question": "小盘股有几家？",
+      "status": "ready",
+      "history": [
+        {
+          "role": "user",
+          "content": "2026-12-25 市值分布怎么样？"
+        },
+        {
+          "role": "assistant",
+          "content": "2026-12-25 涨停股按流通市值分为小盘、中盘、大盘。"
+        }
+      ],
+      "steps": [
+        {
+          "tool": "get_cap_breadth",
+          "params": {
+            "date": "20261225"
+          },
+          "checks": [
+            {
+              "path": "buckets.0.label",
+              "value": "小盘"
+            },
+            {
+              "path": "buckets.0.n",
+              "value": 14
+            }
+          ]
+        }
       ]
     }
   ]

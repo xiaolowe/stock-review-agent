@@ -70,7 +70,7 @@
 
 2026-12-25 实际：**101 题**（91 确定性 + 10 pending），新增 series / extremes /
 stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类别；
-多轮与模糊表述语料仍待补。
+多轮语料 2026-12-27 已扩到 10 题（10/10）；模糊表述已覆盖。
 
 ## 四、测量规则
 
@@ -166,6 +166,10 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 | 2026-12-27 | 一周复盘 `get_week_review` | 能力/覆盖 | 周度问题要连调 series/ranking | 12-21→25：情绪均值 32.1、涨停合计 235、机器人累计 62 家居首、最高 6 板；覆盖集加 1 题、C 79→80，C 类 80/80、P95 136ms；工具 31 个 | 一次返回情绪/涨停序列与统计、题材累计前 5、最强/最弱一天；只回顾已发生数据 |
 | 2026-12-27 | 回答反馈闭环 | 产品/质量 | 没有反馈入口，差评无法沉淀 | 网页每条回答可「有帮助/没帮助」+ 评论，落 `feedback` 表；管理端按日汇总与最近差评；195 条测试 | 浏览器实测点赞成功、DB 有记录；目前只做网页，小程序复用接口待接；反馈可用于补评测集 |
 | 2026-12-27 | P4 多 Agent 小实验（21 题） | 架构/成本 | 单 Agent 21/21、工具 81.0%、P95 6.22s、328,190 tokens | 多 Agent 21/21、工具 52.9%、覆盖 94.1%、P95 26.02s、520,759 tokens、修订 14/21 | 未达退出条件：准确率无提升、P95 +318%，默认保持单 Agent；Planner 注入导致工具选择下降；`--multi` 仅保留实验开关（ADR 0018） |
+| 2026-12-27 | 单 Agent 同一 step 工具并发 | 性能 | 工具调用串行 | `TOOL_CONCURRENCY` 默认 4，同一 step 多工具并行；单元测试并发峰值 2；10 多轮题 P95 3.69→3.66s、tokens 154,753→146,615（波动内） | 当前模型多为一 step 一工具，收益不显著；可设 1 关闭（ADR 0021） |
+| 2026-12-27 | 网页历史对话抽屉 + 反馈管理页 | 产品 | 只能看当前会话；反馈只有接口 | 顶部「历史」切换最近 20 个本地会话；`/static/admin.html` 用 admin token 查看点赞/点踩与差评；浏览器实测历史恢复 2 条消息 | 历史存 localStorage，不跨设备；反馈页只做查询 |
+| 2026-12-27 | 多轮金标扩到 10 题 | 评测 | 2 题 | 10/10 通过、工具完全匹配 90%、P95 3.66s、146,615 tokens（并发工具后） | 覆盖指代/纠正/日期/题材/个股/资金/炸板/市值；1 题用 get_series 替代 get_sentiment，exact 未满 |
+| 2026-12-27 | CI 增加小程序与协议页检查 | 质量门禁 | 仅 Python compile/pytest | miniprogram 全部 JS `node --check` + privacy/terms 页面存在性 | 防止 me.js 类语法错误进入主分支 |
 | 2026-12-27 | 小程序表格/报告样式 + 隐私协议页面 | 前端/合规 | 小程序纯文本、无隐私协议 | Markdown 块渲染（标题/列表/表格/引用/分隔线），聊天与首页日报共用；首页日报折叠/展开；网页 `/static/privacy.html`、`/static/terms.html`，小程序「我的」入口；215 条测试 | 协议模板含运营主体/邮箱占位，发布前需补；小程序需开发者工具验收 |
 | 2026-12-27 | 运维：新鲜度告警与定时清理 | 稳定性 | 清理需手动、stale 无告警 | `agent.healthcheck` 每小时检查并支持 `ALERT_WEBHOOK`；`deploy/` systemd timer 每日 17:10 清理 90 天数据；云端已安装并 active；Server酱测试通知 code=0 | 自动清理会话/usage/cache/ip_usage；健康检查 stale/no_data 退出码 2 并写 journal，优先走 Server酱 |
 | 2026-12-27 | 每日复盘报告加入市场资讯 | 能力/成本 | 报告只有题材资讯 | 增加 A股/大盘资讯 3–5 条（标题/媒体/链接）；报告 1,870 → 2,935 字、26,910 → 34,389 tokens；实测 12-25 报告含 8 条链接 | 调用 get_market_news；媒体观点不确认因果；每天一次，成本上升但可接受 |
@@ -200,7 +204,7 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 - [ ] 隐私保护指引与用户协议（页面与小程序入口已出模板，待补运营主体/联系邮箱）
 - [ ] 盘中数据版本（40 日 / 10 日池、事件化，暂缓）
 
-### 已完成（46）
+### 已完成（48）
 
 - [✓] 真实问法覆盖评测：60 → 79 题（C/N/R/X/M），N 类缺口清零（C 63/63）
 - [✓] 涨停次日表现工具 `get_premium`（溢价/上涨占比/晋级率）
@@ -241,6 +245,8 @@ stats / theme_series / screen / ranking_diff / run_length / persistence 8 个类
 - [✓] 回答反馈闭环（网页点赞/点踩 + 评论，admin 汇总）
 - [✓] 用户版 Policy Gate（规则 + LLM，可选 `POLICY_GATE=1`，默认关闭）
 - [✓] 小程序表格/报告样式（Markdown 块渲染，首页日报折叠/展开）
+- [✓] 单 Agent 同一 step 工具并发（`TOOL_CONCURRENCY`，默认 4）
+- [✓] 网页历史对话抽屉 + 反馈管理页（`/static/admin.html`）
 - [✓] 题材别名接入，匹配规则与取数核心对齐（TAG_PINS / 子串 / 拆分引号）
 - [✓] 服务端会话（conversations / messages，刷新恢复、清空删除）
 - [✓] 提问日志与缺口反推（`/admin/questions`、按状态与关键词汇总）

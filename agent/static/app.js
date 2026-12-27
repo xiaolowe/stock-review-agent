@@ -7,6 +7,10 @@
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('sendBtn');
   const clearBtn = document.getElementById('clearBtn');
+  const historyBtn = document.getElementById('historyBtn');
+  const historyMask = document.getElementById('historyMask');
+  const historyList = document.getElementById('historyList');
+  const historyClose = document.getElementById('historyClose');
   const reportBtn = document.getElementById('reportBtn');
   const latestDay = document.getElementById('latestDay');
   const reportCard = document.getElementById('reportCard');
@@ -23,6 +27,103 @@
   const HISTORY_LIMIT = 8;
   // 服务端会话：跨刷新保留上下文；没登录也能用，ID 本身即凭证
   let conversationId = localStorage.getItem('conv_id') || '';
+  const HISTORY_KEY = 'review_history_v1';
+
+  function loadHistoryList() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveHistoryList(list) {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+  }
+
+  function rememberConversation(id, question) {
+    if (!id) return;
+    const list = loadHistoryList().filter((x) => x.id !== id);
+    list.unshift({
+      id,
+      title: String(question || '未命名对话').slice(0, 48),
+      updated: Date.now(),
+    });
+    saveHistoryList(list);
+    if (!historyMask.hidden) renderHistoryList();
+  }
+
+  function removeHistoryItem(id) {
+    saveHistoryList(loadHistoryList().filter((x) => x.id !== id));
+    renderHistoryList();
+  }
+
+  function renderHistoryList() {
+    historyList.innerHTML = '';
+    const list = loadHistoryList();
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'history-time';
+      empty.textContent = '还没有历史对话';
+      historyList.appendChild(empty);
+      return;
+    }
+    list.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      const box = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'history-title';
+      title.textContent = item.title;
+      const time = document.createElement('div');
+      time.className = 'history-time';
+      time.textContent = new Date(item.updated || Date.now()).toLocaleString('zh-CN');
+      box.append(title, time);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'history-del';
+      del.textContent = '×';
+      del.title = '从列表移除（不删除服务端会话）';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeHistoryItem(item.id);
+      });
+      row.append(box, del);
+      row.addEventListener('click', () => openConversation(item.id));
+      historyList.appendChild(row);
+    });
+  }
+
+  function openHistory() {
+    renderHistoryList();
+    historyMask.hidden = false;
+  }
+
+  function closeHistory() {
+    historyMask.hidden = true;
+  }
+
+  async function openConversation(id) {
+    try {
+      const resp = await fetch(`/conversations/${id}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const list = data.messages || [];
+      if (!list.length) throw new Error('会话为空');
+      [...chat.querySelectorAll('.msg')].forEach((n) => n.remove());
+      followups.innerHTML = '';
+      welcome.hidden = true;
+      conversationId = id;
+      localStorage.setItem('conv_id', id);
+      list.forEach((m) => addMessage(
+        m.role === 'assistant' ? 'assistant' : 'user', m.content));
+      closeHistory();
+      scrollToBottom();
+    } catch (_) {
+      removeHistoryItem(id);
+    }
+  }
 
   const escapeHtml = (s) => String(s)
     .replaceAll('&', '&amp;')
@@ -515,6 +616,7 @@
     if (data.conversation_id) {
       conversationId = data.conversation_id;
       localStorage.setItem('conv_id', conversationId);
+      rememberConversation(conversationId, question);
     }
     setFollowups();
   }
@@ -616,6 +718,12 @@
   });
   input.addEventListener('input', autoGrow);
 
+  historyBtn.addEventListener('click', openHistory);
+  historyClose.addEventListener('click', closeHistory);
+  historyMask.addEventListener('click', (e) => {
+    if (e.target === historyMask) closeHistory();
+  });
+
   clearBtn.addEventListener('click', () => {
     [...chat.querySelectorAll('.msg')].forEach((n) => n.remove());
     followups.innerHTML = '';
@@ -623,6 +731,7 @@
     history = [];
     if (conversationId) {
       fetch(`/conversations/${conversationId}`, { method: 'DELETE' }).catch(() => {});
+      removeHistoryItem(conversationId);
       conversationId = '';
       localStorage.removeItem('conv_id');
     }
@@ -641,6 +750,9 @@
       welcome.hidden = true;
       list.forEach((m) => addMessage(
         m.role === 'assistant' ? 'assistant' : 'user', m.content));
+      const firstUser = list.find((m) => m.role === 'user');
+      rememberConversation(conversationId,
+        (firstUser && firstUser.content) || '当前对话');
     } catch (_) {
       conversationId = '';
       localStorage.removeItem('conv_id');
