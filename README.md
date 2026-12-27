@@ -285,7 +285,7 @@ docker run -p 8012:8012 \
   防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
 - 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。
 - 定时任务：`deploy/` 里的 systemd timer 每日 17:10 清理 90 天数据，每小时检查数据新鲜度；
-  安装方式见 [deploy/README.md](deploy/README.md)。设 `ALERT_WEBHOOK` 后 stale/no_data 会 POST 告警。
+  安装方式见 [deploy/README.md](deploy/README.md)。设 `SERVERCHAN_KEY`（Server酱）或 `ALERT_WEBHOOK` 后 stale/no_data 会推送告警。
 
 ## 单 Agent（DeepSeek / doubao）
 
