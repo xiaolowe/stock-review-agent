@@ -164,6 +164,32 @@ class ScreenOut(BaseModel):
     stocks: list[ScreenStock]
 
 
+class KnowledgeHit(BaseModel):
+    id: str
+    title: str
+    text: str
+
+
+class KnowledgeOut(BaseModel):
+    query: str
+    hits: list[KnowledgeHit]
+
+
+class CapBucket(BaseModel):
+    label: str
+    n: int
+    max_boards: int
+    stocks: list[str]
+
+
+class CapBreadthOut(BaseModel):
+    date: str
+    total: int
+    covered: int
+    unknown: list[str]
+    buckets: list[CapBucket]
+
+
 class ReasonTag(BaseModel):
     tag: str
     count: int

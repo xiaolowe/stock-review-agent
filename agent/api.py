@@ -25,7 +25,8 @@ from fastapi.responses import (FileResponse, JSONResponse,
                                StreamingResponse)
 from opentelemetry.trace import Status, StatusCode
 
-from . import accounts, chart, conversations, daily_report, suggestions, tools
+from . import (accounts, chart, conversations, daily_report, knowledge,
+               suggestions, tools)
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .agent import run_stream as agent_run_stream
@@ -40,6 +41,7 @@ from .schemas import (
     AuctionOut,
     BreadthOut,
     BreaksOut,
+    CapBreadthOut,
     ChatIn,
     ChatOut,
     ConditionalOut,
@@ -47,6 +49,7 @@ from .schemas import (
     DaysOut,
     ExtremesOut,
     HealthOut,
+    KnowledgeOut,
     LadderOut,
     LoginIn,
     LoginOut,
@@ -441,6 +444,28 @@ def get_premium(
     """涨停次日表现：次日涨跌幅、上涨占比、晋级率。"""
     try:
         return tools.premium(_resolve_day(date) if date else '', theme, top)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/knowledge', response_model=KnowledgeOut,
+         operation_id='get_knowledge', tags=['tools'])
+def get_knowledge(
+    query: Annotated[str, Query(min_length=1, description='口径或概念')],
+):
+    """口径知识库检索。"""
+    hits = knowledge.search(query)
+    if not hits:
+        raise HTTPException(status_code=404, detail='知识库没有收录这个概念')
+    return {'query': query, 'hits': hits}
+
+
+@app.get('/tools/cap_breadth', response_model=CapBreadthOut,
+         operation_id='get_cap_breadth', tags=['tools'])
+def get_cap_breadth(date: DateQuery = ''):
+    """按流通市值分档的涨停结构。"""
+    try:
+        return tools.cap_breadth(_resolve_day(date))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

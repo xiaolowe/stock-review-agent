@@ -954,12 +954,12 @@
     },
     {
       "id": "f-11",
-      "class": "N",
+      "class": "C",
       "category": "breadth",
       "question": "小盘股最近强不强？",
       "tools": [
         {
-          "name": "get_breadth",
+          "name": "get_cap_breadth",
           "params": {}
         }
       ]
@@ -1058,6 +1058,48 @@
             "theme_a": "机器人",
             "theme_b": "储能 / 新能源",
             "days": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "k-01",
+      "class": "C",
+      "category": "knowledge",
+      "question": "情绪温度怎么算的？",
+      "tools": [
+        {
+          "name": "get_knowledge",
+          "params": {
+            "query": "情绪温度"
+          }
+        }
+      ]
+    },
+    {
+      "id": "k-02",
+      "class": "C",
+      "category": "knowledge",
+      "question": "炸板率是什么口径？",
+      "tools": [
+        {
+          "name": "get_knowledge",
+          "params": {
+            "query": "炸板率"
+          }
+        }
+      ]
+    },
+    {
+      "id": "k-03",
+      "class": "C",
+      "category": "knowledge",
+      "question": "数据是实时的吗？",
+      "tools": [
+        {
+          "name": "get_knowledge",
+          "params": {
+            "query": "数据范围"
           }
         }
       ]

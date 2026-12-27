@@ -2982,6 +2982,66 @@
           ]
         }
       ]
+    },
+    {
+      "id": "cap-01",
+      "category": "cap_breadth",
+      "question": "2026-12-25 涨停股里小盘和中盘各几家？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_cap_breadth",
+          "path": "/tools/cap_breadth",
+          "params": {
+            "date": "20261225"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "buckets.0.n",
+              "value": 14
+            },
+            {
+              "path": "buckets.1.n",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "know-01",
+      "category": "knowledge",
+      "question": "情绪温度是怎么算出来的？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_knowledge",
+          "path": "/tools/knowledge",
+          "params": {
+            "query": "情绪温度"
+          },
+          "status": 200,
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "know-02",
+      "category": "knowledge",
+      "question": "炸板率怎么计算？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_knowledge",
+          "path": "/tools/knowledge",
+          "params": {
+            "query": "炸板率"
+          },
+          "status": 200,
+          "checks": []
+        }
+      ]
     }
   ]
 }

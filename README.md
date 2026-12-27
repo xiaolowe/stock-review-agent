@@ -87,6 +87,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/conditional?metric=&op=&value=&target=&days=&end=` | 历史同条件统计：满足条件后次日的分布 |
 | `GET /tools/reasons?date=&top=&min_count=` | 涨停原因词频（按 +、/ 拆分标签；`min_count` 过滤个股专属标签） |
 | `GET /tools/theme_compare?theme_a=&theme_b=&days=&end=` | 两个题材横向对比 |
+| `GET /tools/cap_breadth?date=` | 按流通市值分档的涨停结构（小/中/大盘） |
+| `GET /tools/knowledge?query=` | 口径知识库：指标定义、计算方式、数据范围 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -311,14 +313,15 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
-.venv/bin/python eval/coverage.py     # 真实问法覆盖（60 题，无需 LLM key）
+.venv/bin/python eval/coverage.py     # 真实问法覆盖（79 题，无需 LLM key）
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-101 题金标里 91 题当前可评（确定性工具），10 题（拒答/RAG）由单 Agent 评测。
-另有 60 题真实问法覆盖评测（C/N/R/X/M 五类）。2026-12-25 单 Agent 实测
-**100/100**、工具完全匹配 90.4%、数字覆盖 100%、P95 6.15s（见 `docs/metrics.md`）。
+109 题金标里 99 题当前可评（确定性工具，268 数字 + 105 状态断言全部通过），10 题（拒答/RAG）
+由单 Agent 评测；另加 2 条多轮题，单 Agent 共 110 题。覆盖评测 84 题（C66 / R8 / X8 / M2，N 类清零）。
+2026-12-27 单 Agent 实测 **110/110**、工具完全匹配 93.5%、覆盖 98.9%、数字覆盖 100%、
+P95 6.39s（见 `docs/metrics.md`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
 
 GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
@@ -430,6 +433,6 @@ python3 scripts/sync_shared.py           # 一致后手动拉平
 
 ## 后续
 
-- P2：覆盖评测扩到 100+ 题（含多轮、模糊表述）；图表由前端渲染（工具只返回数据点）；加 CI 门禁。
+- P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
 - P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

@@ -503,6 +503,22 @@ def main():
               [check('themes.0.total', cmp5['themes'][0]['total']),
                check('themes.1.total', cmp5['themes'][1]['total'])])]))
 
+    cap = tools.cap_breadth('20261225')
+    questions.append(q(
+        'cap-01', 'cap_breadth',
+        '2026-12-25 涨停股里小盘和中盘各几家？',
+        [step('get_cap_breadth', '/tools/cap_breadth', {'date': '20261225'},
+              [check('buckets.0.n', cap['buckets'][0]['n']),
+               check('buckets.1.n', cap['buckets'][1]['n'])])]))
+
+    # 口径题只校验工具选择：答案是对条目文字的转述，没有可比对的数字
+    questions.append(q(
+        'know-01', 'knowledge', '情绪温度是怎么算出来的？',
+        [step('get_knowledge', '/tools/knowledge', {'query': '情绪温度'}, [])]))
+    questions.append(q(
+        'know-02', 'knowledge', '炸板率怎么计算？',
+        [step('get_knowledge', '/tools/knowledge', {'query': '炸板率'}, [])]))
+
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,

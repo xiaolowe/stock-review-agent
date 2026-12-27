@@ -6,7 +6,7 @@ schema 与 agent/api.py 的 HTTP 契约保持同名同参；调度直接调用 a
 """
 import json
 
-from . import tools
+from . import knowledge, tools
 
 
 class ToolError(Exception):
@@ -217,6 +217,38 @@ TOOLS = [
                     'seal_amount_min': {'type': 'number', 'minimum': 0,
                                         'description': '最低封单金额（元），默认 0'},
                     'theme': {'type': 'string', 'description': '可选，限定题材'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_knowledge',
+            'description': '口径知识库：查指标定义、计算方式、数据范围与使用边界'
+                           '（情绪温度怎么算、炸板率口径、数据是否实时等）。'
+                           '问「怎么算」「什么口径」「数据从哪来」时用，不要凭记忆答。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string',
+                              'description': '要查的口径或概念，如「情绪温度」「炸板率」'},
+                },
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_cap_breadth',
+            'description': '按流通市值分档看当日涨停结构：小盘（<50 亿）、中盘（50-200 亿）、'
+                           '大盘（≥200 亿）各几家、最高几板。问「小盘股强不强」「大盘股有没有涨停」时用；'
+                           '市值来自竞价快照，只有近期交易日有。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string', 'description': '交易日 YYYYMMDD'},
                 },
             },
         },
@@ -551,6 +583,16 @@ def dispatch(name, args):
                             _int(args, 'boards_min', 1, 1, 20),
                             _num(args, 'seal_amount_min', 0, 0, 1e12),
                             str(args.get('theme') or '').strip())
+    if name == 'get_knowledge':
+        hits = knowledge.search(str(args.get('query') or ''))
+        if not hits:
+            raise ToolError('知识库没有收录这个概念；请说明未收录，不要编造口径')
+        return {'query': str(args.get('query') or ''), 'hits': hits}
+    if name == 'get_cap_breadth':
+        try:
+            return tools.cap_breadth(_day(args.get('date')))
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_reasons':
         try:
             return tools.reasons(_day(args.get('date')),

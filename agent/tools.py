@@ -773,6 +773,52 @@ def compare_themes(first, second, days=10, end=''):
             'themes': out}
 
 
+def cap_breadth(day=''):
+    """按流通市值分档看当日涨停结构：小盘/中盘/大盘各几家、最高几板。"""
+    day = _day(day)
+    path = os.path.join(AUCTION_DIR, f'{day}.csv')
+    if not os.path.exists(path):
+        raise ValueError(f'{day} 没有竞价快照，拿不到流通市值（只有近期交易日有）')
+
+    def build():
+        caps = {}
+        with open(path, encoding='utf-8-sig') as f:
+            for row in csv.DictReader(f):
+                code = (row.get('代码') or '').strip()
+                try:
+                    caps[code] = float(row.get('流通市值(亿)') or 0)
+                except (TypeError, ValueError):
+                    continue
+        return caps
+    caps = _cached(('caps', day), build)
+
+    rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+    buckets = [
+        ('小盘（<50 亿）', 0, 50),
+        ('中盘（50-200 亿）', 50, 200),
+        ('大盘（≥200 亿）', 200, float('inf')),
+    ]
+    stats = [{'label': label, 'n': 0, 'max_boards': 0, 'stocks': []}
+             for label, _, _ in buckets]
+    covered, unknown = 0, []
+    for row in rows:
+        cap = caps.get(row['代码'])
+        if cap is None:
+            unknown.append(row.get('名称') or row['代码'])
+            continue
+        covered += 1
+        for idx, (_, low, high) in enumerate(buckets):
+            if low <= cap < high:
+                stats[idx]['n'] += 1
+                stats[idx]['max_boards'] = max(
+                    stats[idx]['max_boards'], _boards(row.get('涨停高度')))
+                if len(stats[idx]['stocks']) < 3:
+                    stats[idx]['stocks'].append(row.get('名称') or row['代码'])
+                break
+    return {'date': day, 'total': len(rows), 'covered': covered,
+            'unknown': unknown[:5], 'buckets': stats}
+
+
 def metric_name(value=''):
     key = str(value or 'sentiment').strip().lower()
     if key not in _METRIC_ALIAS:

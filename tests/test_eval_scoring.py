@@ -36,3 +36,10 @@ def test_present_accepts_one_or_two_decimals():
     assert present(-3.08, '平均涨跌幅 -3.1%')
     assert present(32.3, '上涨占比 32.3%')
     assert not present(-3.08, '平均涨跌幅 -2.9%')
+
+
+def test_present_accepts_slash_dates():
+    from eval.run_agent import present
+    assert present('20261201', '12/01 涨停 64 家')
+    assert present('20261201', '12/1 涨停 64 家')
+    assert not present('20261201', '12/02 涨停 83 家')

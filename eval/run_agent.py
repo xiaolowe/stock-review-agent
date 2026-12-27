@@ -87,7 +87,10 @@ def present(v, answer):
         dashed = f'{v[:4]}-{v[4:6]}-{v[6:]}'
         cn = f'{int(v[4:6])}月{int(v[6:])}日'
         short = f'{v[4:6]}-{v[6:]}'
-        if any(x in answer or x in plain for x in (dashed, cn, short)):
+        slash = f'{v[4:6]}/{v[6:]}'
+        slash_short = f'{int(v[4:6])}/{int(v[6:])}'
+        if any(x in answer or x in plain
+               for x in (dashed, cn, short, slash, slash_short)):
             return True
     return False
 
