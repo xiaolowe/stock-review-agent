@@ -339,9 +339,9 @@ PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版�
 
 113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
 由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
-2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
-补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
-资讯题 2/2、RAG 题 4/4；资讯题单跑参数 4/4、引用支持 4/4（`eval/run_agent.py --category rag`）。
+2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
+top_n=20；补题面与参数后单题复测通过，按修正口径 114/114）、工具完全匹配 93.8%、覆盖 99.0%、P95 6.86s；
+资讯题 2/2、RAG 题 4/4；资讯题参数与引用支持各 4/4（`eval/run_agent.py --category rag`）。
 用户版合规集 14 题（荐股/预测/实时/交易指令）在 `PROFILE=user` 与 `self` 下各 14/14
 （`eval/run_agent.py --suite compliance`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。

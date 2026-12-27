@@ -227,8 +227,8 @@ def main():
                  check('total_limit_up',
                        tools.ranking('20261225')['total_limit_up'])])]),
         q('date-08', 'date_scope',
-          '2026-12-24 的连板天梯按「N天M板」标签共有几档？逐档列出，不要按板数合并。',
-          [step('get_ladder', '/tools/ladder', {'date': '20261224'},
+          '2026-12-24 按前 10 个题材的口径，连板天梯按「N天M板」标签共有几档？逐档列出，不要按板数合并。',
+          [step('get_ladder', '/tools/ladder', {'date': '20261224', 'top_n': 10},
                 [check('levels',
                        length=len(tools.ladder('20261224')['levels']))])]),
     ]
