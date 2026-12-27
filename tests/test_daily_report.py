@@ -15,6 +15,13 @@ def tmp_db(tmp_path, monkeypatch):
     yield
 
 
+def test_report_template_asks_for_theme_news():
+    q = daily_report.question_for('20261225')
+    assert 'get_theme_news' in q
+    assert '原文链接' in q
+    assert '不要写成涨跌原因' in q
+
+
 def test_generate_caches_and_get(monkeypatch):
     monkeypatch.setattr(daily_report, 'api_key', lambda: 'test')
     calls = {'n': 0}

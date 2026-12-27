@@ -97,7 +97,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
-| `GET /report` | 当日复盘报告（收盘后自动生成，首页卡片展示） |
+| `GET /report` | 当日复盘报告（收盘后自动生成，含最强题材资讯与链接，首页卡片展示） |
 | `GET /reports` | 历史复盘报告列表（日期 + 标题） |
 | `GET /report/{day}.md` | 下载某天的复盘报告（Markdown） |
 | `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
@@ -320,8 +320,9 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
-.venv/bin/python eval/coverage.py     # 真实问法覆盖（79 题，无需 LLM key）
+.venv/bin/python eval/coverage.py     # 真实问法覆盖（88 题，无需 LLM key）
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
+PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版合规集（14 题）
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
@@ -330,6 +331,8 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
 补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
 资讯题 2/2、RAG 题 4/4；资讯题单跑参数 4/4、引用支持 4/4（`eval/run_agent.py --category rag`）。
+用户版合规集 14 题（荐股/预测/实时/交易指令）在 `PROFILE=user` 与 `self` 下各 14/14
+（`eval/run_agent.py --suite compliance`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
 
 GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
