@@ -17,7 +17,8 @@ EXPECTED_TOOLS = {
     'get_premium', 'get_stock_profile', 'get_breaks', 'get_auction',
     'get_conditional', 'get_reasons', 'get_theme_compare', 'get_cap_breadth',
     'get_knowledge', 'get_money_flow', 'get_theme_profile',
-    'get_theme_news',
+    'get_theme_news', 'get_market_review', 'get_market_news',
+    'get_disclosures',
 }
 
 

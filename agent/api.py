@@ -47,12 +47,15 @@ from .schemas import (
     ConditionalOut,
     ConversationOut,
     DaysOut,
+    DisclosuresOut,
     ExtremesOut,
     HealthOut,
     KnowledgeOut,
     LadderOut,
     LoginIn,
     LoginOut,
+    MarketNewsOut,
+    MarketReviewOut,
     MeOut,
     MembersOut,
     MoneyOut,
@@ -494,6 +497,53 @@ def get_theme_news(
     """题材资讯缓存：标题、日期、媒体、原文链接。"""
     try:
         return tools.theme_news(theme, _resolve_day(date), days, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/market_review', response_model=MarketReviewOut,
+         operation_id='get_market_review', tags=['tools'])
+def get_market_review(
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=7,
+                               description='资讯回看自然日数')] = 3,
+    limit: Annotated[int, Query(ge=1, le=20,
+                                description='资讯条数')] = 8,
+):
+    """大盘复盘：行情结构 + 市场资讯。"""
+    return tools.market_review(_resolve_day(date), days, limit)
+
+
+@app.get('/tools/market_news', response_model=MarketNewsOut,
+         operation_id='get_market_news', tags=['tools'])
+def get_market_news(
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=30,
+                               description='回看自然日数')] = 3,
+    limit: Annotated[int, Query(ge=1, le=20,
+                                description='返回条数')] = 8,
+):
+    """市场级资讯（A 股/大盘）缓存。"""
+    try:
+        return tools.market_news(date, days, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/disclosures', response_model=DisclosuresOut,
+         operation_id='get_disclosures', tags=['tools'])
+def get_disclosures(
+    query: Annotated[str, Query(min_length=1,
+                                description='代码、股票名称或题材')],
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=90,
+                               description='回看自然日数')] = 30,
+    limit: Annotated[int, Query(ge=1, le=20,
+                                description='每类返回条数')] = 8,
+):
+    """个股或题材的公告与研报缓存。"""
+    try:
+        return tools.disclosures(query, date, days, limit)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

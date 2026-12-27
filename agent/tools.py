@@ -939,6 +939,8 @@ def theme_profile(theme, days=10, end=''):
 
 
 NEWS = os.path.join(DATA, 'news_cache.json')
+MARKET_NEWS = os.path.join(DATA, 'market_news_cache.json')
+DISCLOSURE = os.path.join(DATA, 'disclosure_cache.json')
 
 # 与取数项目 render/theme_news.py 的过滤保持一致：行情播报模板稿不算催化。
 _NEWS_NOISE = (
@@ -1068,6 +1070,193 @@ def theme_news(theme, date='', days=3, limit=5):
         'count': len(items), 'items': items[:limit],
         'available': available,
     }
+
+
+def _market_news_cache():
+    def build():
+        try:
+            with open(MARKET_NEWS, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    return _cached(('market_news',), build)
+
+
+def market_news(end='', days=3, limit=8):
+    """市场级资讯（A 股/大盘），只读数据项目收盘后生成的缓存。"""
+    cache = _market_news_cache()
+    items = cache.get('items') or []
+    if not items:
+        raise ValueError('没有市场资讯缓存')
+    end_day = str(end or '').strip().replace('-', '').replace('/', '') \
+        or str(cache.get('generated_at') or '')
+    if len(end_day) != 8 or not end_day.isdigit():
+        raise ValueError('date 必须是 YYYYMMDD')
+    end_dt = datetime.strptime(end_day, '%Y%m%d')
+    days = max(1, min(int(days or 3), 30))
+    start_dt = end_dt - timedelta(days=days - 1)
+    start_s, end_s = start_dt.strftime('%Y-%m-%d'), end_dt.strftime('%Y-%m-%d')
+    picked = [it for it in items
+              if start_s <= str(it.get('date') or '')[:10] <= end_s]
+    picked.sort(key=lambda x: (x.get('date') or '', x.get('title') or ''),
+                reverse=True)
+    limit = max(1, min(int(limit or 8), 20))
+    return {
+        'date': end_day, 'days': days,
+        'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end_day},
+        'count': len(picked), 'items': picked[:limit],
+    }
+
+
+def _disclosure_cache():
+    def build():
+        try:
+            with open(DISCLOSURE, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    return _cached(('disclosures',), build)
+
+
+def _theme_words(theme):
+    words = set()
+    for part in str(theme or '').split('/'):
+        part = part.strip()
+        if len(part) >= 2:
+            words.add(part)
+    for name, group in _theme_keyword_groups():
+        if _norm_theme(name) == _norm_theme(theme):
+            words.update(str(w) for w in group if len(str(w)) >= 2)
+    return sorted(words, key=len, reverse=True)
+
+
+def _disclosure_items(items, start, end):
+    out = []
+    for it in items or []:
+        day = str(it.get('date') or '')[:10]
+        if start <= day <= end:
+            out.append(it)
+    out.sort(key=lambda x: (x.get('date') or '', x.get('title') or ''),
+             reverse=True)
+    return out
+
+
+def disclosures(query, end='', days=30, limit=8):
+    """个股或题材近期的公告与研报（读取数项目的 disclosure_cache）。
+
+    缓存覆盖最近 5 个交易日涨停过的股票：公告近 7 天、个股研报近 30 天，
+    另有全市场行业研报近 30 天；不是全市场、也不是全部历史。
+    """
+    q = str(query or '').strip()
+    if not q:
+        raise ValueError('query 不能为空')
+    cache = _disclosure_cache()
+    if not cache or not cache.get('stocks'):
+        raise ValueError('没有公告/研报缓存')
+    end_day = str(end or '').strip().replace('-', '').replace('/', '') \
+        or str(cache.get('generated_at') or '')
+    if len(end_day) != 8 or not end_day.isdigit():
+        raise ValueError('date 必须是 YYYYMMDD')
+    end_dt = datetime.strptime(end_day, '%Y%m%d')
+    days = max(1, min(int(days or 30), 90))
+    start_dt = end_dt - timedelta(days=days - 1)
+    start_s, end_s = start_dt.strftime('%Y-%m-%d'), end_dt.strftime('%Y-%m-%d')
+
+    stock_error = None
+    code = name = theme = ''
+    try:
+        code, name = resolve_stock(q)
+    except ValueError as exc:
+        stock_error = exc
+        try:
+            themes = {(r.get('主题材') or '').strip() for r in _rows()}
+            theme = _match_theme(q, themes) or ''
+        except Exception:  # noqa: BLE001
+            theme = ''
+        if not theme:
+            raise stock_error
+
+    stocks = cache.get('stocks') or {}
+    members_list = []
+    if theme:
+        try:
+            members_list = members(theme, _day(''), 10)['members']
+        except ValueError:
+            members_list = []
+        codes = [m['code'] for m in members_list if m['code'] in stocks]
+        label = theme
+    else:
+        codes = [code] if code in stocks else []
+        label = name or code
+
+    announcements, reports = [], []
+    for c in codes:
+        slot = stocks.get(c) or {}
+        stock_name = slot.get('name') or c
+        for it in _disclosure_items(slot.get('announcements'),
+                                    start_s, end_s):
+            announcements.append({**it, 'stock_code': c,
+                                  'stock_name': stock_name})
+        for it in _disclosure_items(slot.get('reports'), start_s, end_s):
+            reports.append({**it, 'stock_code': c,
+                            'stock_name': stock_name})
+
+    industry = []
+    if theme:
+        words = _theme_words(theme)
+        for it in _disclosure_items(cache.get('industry_reports'),
+                                    start_s, end_s):
+            if any(w in (it.get('title') or '') for w in words):
+                industry.append(it)
+
+    def _dedupe(items, key):
+        seen, out = set(), []
+        for it in items:
+            k = key(it)
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append(it)
+        return out
+
+    announcements = _dedupe(
+        announcements, lambda x: (x.get('stock_code'), x.get('date'),
+                                  x.get('title')))
+    reports = _dedupe(
+        reports, lambda x: (x.get('stock_code'), x.get('date'),
+                            x.get('title'), x.get('org')))
+    industry = _dedupe(industry, lambda x: (x.get('date'), x.get('title'),
+                                            x.get('org')))
+    limit = max(1, min(int(limit or 8), 20))
+    count = len(announcements) + len(reports) + len(industry)
+    return {
+        'query': q,
+        'type': 'theme' if theme else 'stock',
+        'theme': theme,
+        'stock': '' if theme else (name or code),
+        'date': end_day, 'days': days,
+        'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end_day},
+        'stocks': len(codes),
+        'count': count,
+        'announcements': announcements[:limit],
+        'reports': reports[:limit],
+        'industry_reports': industry[:limit],
+    }
+
+
+def market_review(day='', days=3, limit=8):
+    """大盘复盘：情绪/排名/天梯/宽度 + 近几日市场资讯。资讯只是线索，不确认因果。"""
+    day = _day(day)
+    out = summary(day)
+    try:
+        out['market_news'] = market_news(day, days, limit)
+    except ValueError:
+        out['market_news'] = {'date': day, 'days': days, 'window': {},
+                              'count': 0, 'items': []}
+    out['note'] = '市场资讯只是报道线索，不能确认涨跌原因。'
+    return out
 
 
 def metric_name(value=''):

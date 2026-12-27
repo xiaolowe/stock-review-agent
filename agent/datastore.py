@@ -25,6 +25,8 @@ PATTERNS = [
     'money_flow/*.csv',
     'intraday/web/pool_close_*.csv',
     'news_cache.json',
+    'market_news_cache.json',
+    'disclosure_cache.json',
 ]
 
 # 关键词表在项目根（数据项目维护，agent 仓库不放副本）；

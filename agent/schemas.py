@@ -236,6 +236,29 @@ class ThemeNewsOut(BaseModel):
     available: list[str] = Field(description='窗口内有资讯的题材关键词')
 
 
+class MarketNewsOut(BaseModel):
+    date: str
+    days: int
+    window: dict = Field(description='start/end')
+    count: int
+    items: list[NewsItem]
+
+
+class DisclosuresOut(BaseModel):
+    query: str
+    type: str = Field(description='stock 或 theme')
+    theme: str = ''
+    stock: str = ''
+    date: str
+    days: int
+    window: dict = Field(description='start/end')
+    stocks: int = Field(description='涉及的缓存股票数')
+    count: int = Field(description='窗口内公告+研报总条数')
+    announcements: list[dict]
+    reports: list[dict]
+    industry_reports: list[dict]
+
+
 class CapBucket(BaseModel):
     label: str
     n: int
@@ -623,6 +646,11 @@ class SummaryOut(BaseModel):
     ranking: RankingOut
     ladder: LadderOut
     breadth: BreadthOut | None
+
+
+class MarketReviewOut(SummaryOut):
+    market_news: dict = Field(description='date/days/window/count/items')
+    note: str
 
 
 class HealthOut(BaseModel):

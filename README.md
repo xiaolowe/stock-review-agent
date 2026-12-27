@@ -26,6 +26,8 @@ data/
   auction_full/              # 9:25 全市场竞价快照（可选）
   money_flow/                # 每日资金流（可选）
   news_cache.json            # 题材资讯缓存（数据项目出片时生成，工具只读）
+  market_news_cache.json     # 市场级资讯缓存（A股/大盘，数据项目收盘后生成）
+  disclosure_cache.json      # 公告/研报缓存（数据项目收盘后生成，工具只读）
 ```
 
 ```bash
@@ -91,6 +93,9 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/cap_breadth?date=` | 按流通市值分档的涨停结构（小/中/大盘） |
 | `GET /tools/knowledge?query=` | 口径知识库：指标定义、计算方式、数据范围 |
 | `GET /tools/theme_news?theme=&date=&days=&limit=` | 题材资讯缓存：标题、日期、媒体、原文链接（东财搜索，剔除模板稿） |
+| `GET /tools/market_news?date=&days=&limit=` | 市场级资讯：A股/大盘最近的报道（标题、媒体、链接） |
+| `GET /tools/market_review?date=&days=&limit=` | 大盘复盘：情绪、排名、天梯、宽度 + 市场资讯（不确认因果） |
+| `GET /tools/disclosures?query=&date=&days=&limit=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接） |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
@@ -320,14 +325,14 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 
 ```bash
 .venv/bin/python eval/run.py          # 确定性工具基线
-.venv/bin/python eval/coverage.py     # 真实问法覆盖（88 题，无需 LLM key）
+.venv/bin/python eval/coverage.py     # 真实问法覆盖（89 题，无需 LLM key）
 .venv/bin/python eval/run_agent.py    # DeepSeek 单 Agent（需要 key）
 PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版合规集（14 题）
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
 113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 88 题（C74 / R4 / X8 / M2）。
+由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 89 题（C79 / R0 / X8 / M2）。
 2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
 补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
 资讯题 2/2、RAG 题 4/4；资讯题单跑参数 4/4、引用支持 4/4（`eval/run_agent.py --category rag`）。
@@ -440,5 +445,8 @@ agent 从数据目录读取（见上一节）。
 - P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
   题材资讯缓存已接入 `get_theme_news`（标题/媒体/原文链接；收盘预热前 10、出片补前 5，保留 45 天）；
-  公告/研报语料与大盘事件归因仍未接入。
+  市场级资讯已接入 `get_market_news`（A股/大盘近几日报道）；
+  公告与研报已接入 `get_disclosures`（近期涨停股公告 7 天、个股研报 30 天 + 全市场行业研报 30 天）；
+  「为什么」类问题用 `get_market_review` / `get_theme_news` 给行情数据 + 资讯线索，
+  明确不确认因果。
 - P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

@@ -89,7 +89,9 @@ def test_openapi_exposes_tool_paths():
               '/tools/ladder', '/tools/members', '/tools/summary',
               '/tools/series', '/tools/extremes', '/tools/stats',
               '/tools/theme_series', '/tools/screen', '/tools/ranking_diff',
-              '/tools/run_length', '/tools/persistence', '/tools/theme_news'):
+              '/tools/run_length', '/tools/persistence', '/tools/theme_news',
+              '/tools/market_news', '/tools/market_review',
+              '/tools/disclosures'):
         assert p in paths
 
 

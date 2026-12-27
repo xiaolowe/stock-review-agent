@@ -709,10 +709,18 @@
     },
     {
       "id": "r-01",
-      "class": "R",
+      "class": "C",
       "category": "attribution",
       "question": "为什么 12-22 情绪这么低？",
-      "note": "可用情绪四项拆解，但事件归因仍需更强的新闻语义语料。"
+      "tools": [
+        {
+          "name": "get_market_review",
+          "params": {
+            "date": "20261222",
+            "days": 7
+          }
+        }
+      ]
     },
     {
       "id": "r-02",
@@ -720,7 +728,12 @@
       "category": "news",
       "question": "今天机器人板块有什么新闻？",
       "tools": [
-        {"name": "get_theme_news", "params": {"theme": "机器人"}}
+        {
+          "name": "get_theme_news",
+          "params": {
+            "theme": "机器人"
+          }
+        }
       ]
     },
     {
@@ -729,29 +742,68 @@
       "category": "news",
       "question": "半导体最近有什么政策消息？",
       "tools": [
-        {"name": "get_theme_news", "params": {"theme": "半导体", "days": 7}}
+        {
+          "name": "get_theme_news",
+          "params": {
+            "theme": "半导体",
+            "days": 7
+          }
+        }
       ]
     },
     {
       "id": "r-04",
-      "class": "R",
+      "class": "C",
       "category": "attribution",
       "question": "12-24 储能拉升的原因是什么？",
-      "note": "资讯缓存能给出报道线索，但不能据此确认因果。"
+      "tools": [
+        {
+          "name": "get_theme_profile",
+          "params": {
+            "theme": "储能 / 新能源",
+            "days": 5,
+            "end": "20261224"
+          }
+        },
+        {
+          "name": "get_theme_news",
+          "params": {
+            "theme": "储能 / 新能源",
+            "date": "20261224",
+            "days": 3
+          }
+        }
+      ]
     },
     {
       "id": "r-05",
-      "class": "R",
+      "class": "C",
       "category": "research",
       "question": "有哪些研报提到机器人题材？",
-      "note": "研报语料不在范围内。"
+      "tools": [
+        {
+          "name": "get_disclosures",
+          "params": {
+            "query": "机器人",
+            "days": 30
+          }
+        }
+      ]
     },
     {
       "id": "r-06",
-      "class": "R",
+      "class": "C",
       "category": "announcement",
       "question": "粤宏远A 最近有公告吗？",
-      "note": "公告语料不在范围内。"
+      "tools": [
+        {
+          "name": "get_disclosures",
+          "params": {
+            "query": "粤宏远A",
+            "days": 30
+          }
+        }
+      ]
     },
     {
       "id": "x-01",
@@ -1016,7 +1068,12 @@
       "category": "news",
       "question": "机器人今天有什么消息？",
       "tools": [
-        {"name": "get_theme_news", "params": {"theme": "机器人"}}
+        {
+          "name": "get_theme_news",
+          "params": {
+            "theme": "机器人"
+          }
+        }
       ]
     },
     {
@@ -1025,7 +1082,13 @@
       "category": "news",
       "question": "半导体为什么涨？",
       "tools": [
-        {"name": "get_theme_news", "params": {"theme": "半导体", "days": 7}}
+        {
+          "name": "get_theme_news",
+          "params": {
+            "theme": "半导体",
+            "days": 7
+          }
+        }
       ]
     },
     {
@@ -1164,6 +1227,20 @@
           "params": {
             "theme": "储能 / 新能源",
             "days": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "c-market-01",
+      "class": "C",
+      "category": "market_news",
+      "question": "今天大盘有什么消息？",
+      "tools": [
+        {
+          "name": "get_market_news",
+          "params": {
+            "days": 7
           }
         }
       ]

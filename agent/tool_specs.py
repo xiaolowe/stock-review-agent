@@ -286,6 +286,71 @@ ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_market_review',
+            'description': '大盘复盘：一次返回情绪、题材排名、连板天梯、10 日宽度和近几日市场资讯。'
+                           '用于「今天大盘怎么样」「为什么跌/涨」「市场有什么消息」。'
+                           '资讯只是报道线索，不能确认涨跌原因；没有资讯时只讲数据。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '交易日 YYYYMMDD，默认最新'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 7,
+                             'description': '市场资讯回看自然日数，默认 3'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                              'description': '资讯条数，默认 8'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_market_news',
+            'description': '查最近的市场级资讯（A 股/大盘）：标题、日期、媒体和原文链接。'
+                           '用于「大盘今天有什么消息」「市场有什么政策」类问题。'
+                           '只覆盖收盘后缓存的近几日 A 股报道，不含海外股市与实时行情；'
+                           '资讯只是线索，不能据此断言涨跌原因，预测性标题只作为媒体观点。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '截止日期 YYYYMMDD，默认缓存生成日'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 30,
+                             'description': '回看自然日数，默认 3'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                              'description': '返回几条，默认 8'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_disclosures',
+            'description': '查个股或题材近期的公告与券商研报：标题、日期、媒体/机构和原文链接。'
+                           '个股传代码或名称，题材传题材名。覆盖最近 5 个交易日涨停过的股票'
+                           '（公告近 7 天、个股研报近 30 天）以及全市场行业研报近 30 天，'
+                           '不是全市场、也不是全部历史；没有就直说未检索到。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string',
+                              'description': '6 位代码、股票名称或题材名'},
+                    'date': {'type': 'string',
+                             'description': '截止日期 YYYYMMDD，默认缓存生成日'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 90,
+                             'description': '回看自然日数，默认 30'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                              'description': '公告/研报/行业研报各返回几条，默认 8'},
+                },
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_knowledge',
             'description': '口径知识库：查指标定义、计算方式、数据范围与使用边界'
                            '（情绪温度怎么算、炸板率口径、数据是否实时等）。'
@@ -679,6 +744,30 @@ def dispatch(name, args):
             return tools.theme_news(theme, _day(args.get('date')),
                                     _int(args, 'days', 3, 1, 14),
                                     _int(args, 'limit', 5, 1, 10))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_market_review':
+        try:
+            return tools.market_review(_day(args.get('date')),
+                                       _int(args, 'days', 3, 1, 7),
+                                       _int(args, 'limit', 8, 1, 20))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_market_news':
+        try:
+            return tools.market_news(str(args.get('date') or ''),
+                                     _int(args, 'days', 3, 1, 30),
+                                     _int(args, 'limit', 8, 1, 20))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_disclosures':
+        query = str(args.get('query') or '').strip()
+        if not query:
+            raise ToolError('query 不能为空')
+        try:
+            return tools.disclosures(query, str(args.get('date') or ''),
+                                     _int(args, 'days', 30, 1, 90),
+                                     _int(args, 'limit', 8, 1, 20))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_knowledge':

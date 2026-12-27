@@ -30,6 +30,8 @@ def _sane(result):
     if isinstance(result, dict):
         if not result:
             return False
+        if result.get('count') == 0:
+            return False
         for key in ('members', 'levels', 'themes', 'items'):
             if key in result and not result[key]:
                 return False
