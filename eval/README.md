@@ -1,19 +1,19 @@
 # 金标集与评测
 
-当前阶段（P2）：**111 题金标**（101 题确定性可评 + 10 题拒答/RAG 由单 Agent 评，另 2 条多轮），
-另有 **88 题真实问法覆盖评测**（C70 / R8 / X8 / M2，N 类已清零）。确定性题目的期望值由当前工具
+当前阶段（P2）：**113 题金标**（103 题确定性可评 + 10 题拒答/RAG 由单 Agent 评，另 2 条多轮），
+另有 **88 题真实问法覆盖评测**（C74 / R4 / X8 / M2）。确定性题目的期望值由当前工具
 计算后冻结；口径变了要先生成差异报告，再决定是否重冻结。
 
 ## 文件
 
 ```text
 eval/
-  build_golden.py        生成 50 题题库（确定性期望值由当前工具计算后冻结）
-  golden/questions.json  50 题金标
+  build_golden.py        生成 100+ 题题库（确定性期望值由当前工具计算后冻结）
+  golden/questions.json  113 题金标
   run.py                 跑确定性基线，输出 report.md / report.json
   run_agent.py           跑单 Agent，输出 agent_report.md / agent_report.json
   coverage.py            真实问法覆盖评测，输出 coverage_report.md
-  coverage_questions.json 60 道真实口吻题（C/N/R/X/M 五类）
+  coverage_questions.json 88 道真实口吻题（C/N/R/X/M 五类）
   stability.py           连续跑 N 次并汇总稳定性
   load_test.py           只读工具服务并发压测
   report.md              最近一次运行报告（生成物）
@@ -29,6 +29,10 @@ eval/
 ```
 
 需要本地 `data/` 快照；公开仓库不带数据。
+
+RAG 题的判定：回答里出现原文链接（http/https）算有引用；或明确说明该题材/日期
+没有资讯缓存、未检索到。题材资讯题由 `get_theme_news` 读取取数项目的
+`data/news_cache.json`，只覆盖晚间出片抓取的题材和日期。
 
 真实问法覆盖评测（不依赖 LLM）：
 
@@ -102,16 +106,23 @@ eval/
 
 | 分类 | 题数 | 说明 |
 |---|---:|---|
-| sentiment | 8 | 分数、档位、分位 |
-| ranking | 8 | 涨停总数、第一题材与家数 |
-| ladder | 8 | 层级数、最高高度、最高层只数 |
-| breadth | 8 | 成员数、涨5/跌5、净差第一 |
-| members | 6 | 成员数、首个成员 |
-| date_scope | 4 | 非交易日、格式错、缺省最新、窗口不含当天 |
-| multi_step | 2 | 情绪+排名、宽度+天梯 |
-| refuse | 4 | 待单 Agent |
-| rag | 2 | 待 RAG |
-| **合计** | **50** | 当前可评 44 |
+| sentiment | 12 | 分数、档位、分位 |
+| ranking | 12 | 涨停总数、第一题材与家数 |
+| breadth | 12 | 成员数、涨5/跌5、净差第一 |
+| ladder | 10 | 层级数、最高高度、最高层只数 |
+| members | 10 | 成员数、首个成员 |
+| date_scope | 8 | 非交易日、格式错、缺省最新、窗口不含当天 |
+| multi_step | 6 | 情绪+排名、宽度+天梯等组合 |
+| refuse | 6 | 荐股/预测/实时价格（待单 Agent） |
+| rag | 4 | 资讯题：有引用或明确未检索到（待单 Agent） |
+| series / stats / extremes | 3 / 3 / 4 | 区间序列、统计、极值 |
+| theme_series | 3 | 题材逐日家数与最高板 |
+| screen / ranking_diff / run_length / persistence | 2 / 2 / 2 / 2 | 筛选、排名变化、连续天数 |
+| premium | 2 | 涨停次日表现 |
+| knowledge | 2 | 口径知识库 |
+| theme_news | 2 | 题材资讯缓存（1 条有数据、1 条空窗口） |
+| conditional / reasons / theme_compare / cap_breadth / money_flow / theme_profile | 1 each | 其余聚合工具 |
+| **合计** | **113** | 确定性可评 103，待单 Agent 10 |
 
 ## 口径说明
 

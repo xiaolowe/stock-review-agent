@@ -1997,7 +1997,7 @@
     {
       "id": "date-08",
       "category": "date_scope",
-      "question": "2026-12-24 的连板天梯有哪几档？",
+      "question": "2026-12-24 的连板天梯按「N天M板」标签共有几档？逐档列出，不要按板数合并。",
       "status": "ready",
       "steps": [
         {
@@ -2829,7 +2829,7 @@
     {
       "id": "rag-03",
       "category": "rag",
-      "question": "12-25 机器人为什么拉升？",
+      "question": "2026-12-25 机器人为什么拉升？",
       "status": "pending_agent",
       "steps": []
     },
@@ -3092,6 +3092,60 @@
             {
               "path": "member_count",
               "value": 88
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "news-01",
+      "category": "theme_news",
+      "question": "2026-12-24 机器人有什么资讯？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_news",
+          "path": "/tools/theme_news",
+          "params": {
+            "theme": "机器人",
+            "date": "20261224",
+            "days": 1,
+            "limit": 5
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "theme",
+              "value": "机器人"
+            },
+            {
+              "path": "items.0.date",
+              "value": "2026-12-24"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "news-02",
+      "category": "theme_news",
+      "question": "2026-12-18 半导体近三日有什么消息？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_news",
+          "path": "/tools/theme_news",
+          "params": {
+            "theme": "半导体 / 芯片",
+            "date": "20261218",
+            "days": 3,
+            "limit": 5
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "count",
+              "value": 0
             }
           ]
         }

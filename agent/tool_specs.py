@@ -262,6 +262,29 @@ TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_theme_news',
+            'description': '查某题材近几日的资讯缓存：标题、日期、媒体和原文链接。'
+                           '用于「为什么涨」「有什么消息/催化」类问题。'
+                           '资讯来自东方财富搜索并已剔除行情播报模板稿；只覆盖晚间出片抓取的'
+                           '部分热门题材和日期，没有缓存就直说未检索到，不要猜测原因。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'theme': {'type': 'string', 'description': '题材名，支持别名'},
+                    'date': {'type': 'string',
+                             'description': '截止交易日 YYYYMMDD，默认最新'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 14,
+                             'description': '回看自然日数（含截止日），默认 3'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 10,
+                              'description': '返回几条，默认 5'},
+                },
+                'required': ['theme'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_knowledge',
             'description': '口径知识库：查指标定义、计算方式、数据范围与使用边界'
                            '（情绪温度怎么算、炸板率口径、数据是否实时等）。'
@@ -633,6 +656,16 @@ def dispatch(name, args):
             return tools.money_flow(_day(args.get('date')),
                                     str(args.get('theme') or '').strip(),
                                     _int(args, 'top', 5, 1, 20))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_theme_news':
+        theme = str(args.get('theme') or '').strip()
+        if not theme:
+            raise ToolError('theme 不能为空')
+        try:
+            return tools.theme_news(theme, _day(args.get('date')),
+                                    _int(args, 'days', 3, 1, 14),
+                                    _int(args, 'limit', 5, 1, 10))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_knowledge':

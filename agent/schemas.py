@@ -216,6 +216,26 @@ class KnowledgeOut(BaseModel):
     hits: list[KnowledgeHit]
 
 
+class NewsItem(BaseModel):
+    date: str
+    title: str
+    media: str = ''
+    url: str
+    digest: str = ''
+
+
+class ThemeNewsOut(BaseModel):
+    theme: str = Field(description='匹配到的正式题材名；没匹配到为空')
+    keyword: str = Field(description='资讯缓存里的关键词')
+    query: str
+    date: str
+    days: int
+    window: dict = Field(description='start/end')
+    count: int = Field(description='窗口内去噪去重后的条数')
+    items: list[NewsItem]
+    available: list[str] = Field(description='窗口内有资讯的题材关键词')
+
+
 class CapBucket(BaseModel):
     label: str
     n: int

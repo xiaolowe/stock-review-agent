@@ -16,5 +16,6 @@
 | [0012](0012-self-and-user-profiles.md) | 自用版与用户版共用一套代码，用 profile 区分 | Proposed |
 | [0013](0013-server-side-conversations.md) | 多轮会话存服务端，客户端只持会话 ID | Accepted |
 | [0014](0014-single-source-data-repo.md) | 共享代码与关键词表统一以取数项目为主源 | Accepted |
+| [0015](0015-news-cache-rag.md) | 题材资讯用缓存检索，不引入向量库 | Accepted |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。

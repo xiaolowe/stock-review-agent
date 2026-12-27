@@ -25,6 +25,7 @@ data/
   intraday/web/              # 盘中 60 秒快照（可选，用于事件表）
   auction_full/              # 9:25 全市场竞价快照（可选）
   money_flow/                # 每日资金流（可选）
+  news_cache.json            # 题材资讯缓存（数据项目出片时生成，工具只读）
 ```
 
 ```bash
@@ -89,6 +90,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/theme_compare?theme_a=&theme_b=&days=&end=` | 两个题材横向对比 |
 | `GET /tools/cap_breadth?date=` | 按流通市值分档的涨停结构（小/中/大盘） |
 | `GET /tools/knowledge?query=` | 口径知识库：指标定义、计算方式、数据范围 |
+| `GET /tools/theme_news?theme=&date=&days=&limit=` | 题材资讯缓存：标题、日期、媒体、原文链接（东财搜索，剔除模板稿） |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
@@ -320,10 +322,11 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-111 题金标里 101 题当前可评（确定性工具，272 数字 + 107 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 2 条多轮题，单 Agent 共 112 题。覆盖评测 88 题（C70 / R8 / X8 / M2，N 类清零）。
-2026-12-27 单 Agent 实测 **112/112**（原始 110/112：一题因并行操作隐藏数据目录、一题因 Unicode 减号，
-修正后均通过）、工具完全匹配 93.7%、覆盖 97.9%、P95 6.14s（见 `docs/metrics.md`）。
+113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
+由单 Agent 评测；另加 2 条多轮题，单 Agent 共 115 题（date-02 跳过，实跑 114）。覆盖评测 88 题（C74 / R4 / X8 / M2）。
+2026-12-27 单 Agent 实测 **113/114**（唯一失败 date-08 是评分不认「8 个档位」且题面存在合并歧义，
+补评分与题面后单题复测通过，按修正口径 114/114）、工具完全匹配 94.8%、覆盖 99.0%、P95 6.39s；
+资讯题 2/2、RAG 题 4/4（有引用或明确说明未检索到）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
 
 GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
@@ -430,4 +433,6 @@ agent 从数据目录读取（见上一节）。
 
 - P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
+  题材资讯缓存已接入 `get_theme_news`（标题/媒体/原文链接，只覆盖出片抓取的题材和日期）；
+  公告/研报语料与大盘事件归因仍未接入。
 - P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。

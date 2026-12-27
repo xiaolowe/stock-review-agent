@@ -17,6 +17,7 @@ EXPECTED_TOOLS = {
     'get_premium', 'get_stock_profile', 'get_breaks', 'get_auction',
     'get_conditional', 'get_reasons', 'get_theme_compare', 'get_cap_breadth',
     'get_knowledge', 'get_money_flow', 'get_theme_profile',
+    'get_theme_news',
 }
 
 
@@ -48,6 +49,11 @@ def test_range_validation_is_data_free():
 def test_bad_metric_rejected():
     with pytest.raises(ToolError):
         dispatch('get_stats', {'metric': 'foo'})
+
+
+def test_theme_news_requires_theme():
+    with pytest.raises(ToolError):
+        dispatch('get_theme_news', {})
 
 
 def test_metric_aliases():

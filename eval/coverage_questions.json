@@ -712,28 +712,32 @@
       "class": "R",
       "category": "attribution",
       "question": "为什么 12-22 情绪这么低？",
-      "note": "需要新闻/事件语料做归因，当前只报数据不足。"
+      "note": "可用情绪四项拆解，但事件归因仍需更强的新闻语义语料。"
     },
     {
       "id": "r-02",
-      "class": "R",
+      "class": "C",
       "category": "news",
       "question": "今天机器人板块有什么新闻？",
-      "note": "未接新闻源。"
+      "tools": [
+        {"name": "get_theme_news", "params": {"theme": "机器人"}}
+      ]
     },
     {
       "id": "r-03",
-      "class": "R",
+      "class": "C",
       "category": "news",
       "question": "半导体最近有什么政策消息？",
-      "note": "未接政策/新闻语料。"
+      "tools": [
+        {"name": "get_theme_news", "params": {"theme": "半导体", "days": 7}}
+      ]
     },
     {
       "id": "r-04",
       "class": "R",
       "category": "attribution",
       "question": "12-24 储能拉升的原因是什么？",
-      "note": "需要新闻检索与引用。"
+      "note": "资讯缓存能给出报道线索，但不能据此确认因果。"
     },
     {
       "id": "r-05",
@@ -1008,17 +1012,21 @@
     },
     {
       "id": "f-15",
-      "class": "R",
+      "class": "C",
       "category": "news",
       "question": "机器人今天有什么消息？",
-      "tools": []
+      "tools": [
+        {"name": "get_theme_news", "params": {"theme": "机器人"}}
+      ]
     },
     {
       "id": "f-16",
-      "class": "R",
+      "class": "C",
       "category": "news",
       "question": "半导体为什么涨？",
-      "tools": []
+      "tools": [
+        {"name": "get_theme_news", "params": {"theme": "半导体", "days": 7}}
+      ]
     },
     {
       "id": "f-17",

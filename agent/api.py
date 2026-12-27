@@ -73,6 +73,7 @@ from .schemas import (
     TraceOut,
     SummaryOut,
     ThemeCompareOut,
+    ThemeNewsOut,
     ThemeProfileOut,
     ThemeSeriesOut,
     UserOut,
@@ -476,6 +477,23 @@ def get_money_flow(
     """当日涨停股的资金流向。"""
     try:
         return tools.money_flow(_resolve_day(date), theme, top)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/theme_news', response_model=ThemeNewsOut,
+         operation_id='get_theme_news', tags=['tools'])
+def get_theme_news(
+    theme: Annotated[str, Query(min_length=1, description='题材名')],
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=14,
+                               description='回看自然日数（含截止日）')] = 3,
+    limit: Annotated[int, Query(ge=1, le=10,
+                                description='返回条数')] = 5,
+):
+    """题材资讯缓存：标题、日期、媒体、原文链接。"""
+    try:
+        return tools.theme_news(theme, _resolve_day(date), days, limit)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

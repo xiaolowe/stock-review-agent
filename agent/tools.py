@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from statistics import mean, median
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -931,6 +932,137 @@ def theme_profile(theme, days=10, end=''):
         'top5_streak': streak,
         'money': money,
         'points': ts['points'],
+    }
+
+
+NEWS = os.path.join(DATA, 'news_cache.json')
+
+# 与取数项目 render/theme_news.py 的过滤保持一致：行情播报模板稿不算催化。
+_NEWS_NOISE = (
+    '板块拉升', '板块异动', '概念拉升', '概念股走强', '板块走强', '板块回调',
+    '概念回调', '涨停潮', '跌幅居前', '涨幅居前', '主力资金', '净流入',
+    '龙虎榜', '融资余额', '盘中', '早盘', '午盘', '收评', '午评', '开盘',
+    '收盘', 'ETF', '融资融券', '大宗交易', '限售股', '股东减持',
+    '个股异动', '主力加仓', '主力减仓', '获主力', '资金流入', '资金流出',
+    '今日这些个股', '异动股', '盘中异动', '短线拉升', '涨势扩大',
+    '概念走强', '盘中拉升', '拉升', '震荡', '走高',
+    '涨停', '涨超', '跌停', '大跌',
+)
+
+
+def _news_cache():
+    def build():
+        try:
+            with open(NEWS, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    return _cached(('news',), build)
+
+
+def _news_by_theme():
+    """把 news_cache 的「日期|关键词」键合并成 {关键词: 原始条目}。"""
+    def build():
+        out = defaultdict(list)
+        for key, items in _news_cache().items():
+            if '|' not in key or not isinstance(items, list):
+                continue
+            keyword = key.split('|', 1)[1].strip()
+            if keyword:
+                out[keyword].extend(i for i in items if isinstance(i, dict))
+        return dict(out)
+    return _cached(('news_by_theme',), build)
+
+
+def _news_keyword(theme):
+    """把用户说法落到资讯缓存的关键词上；返回 (关键词, 正式题材名)。"""
+    keywords = sorted(_news_by_theme())
+    if not keywords:
+        return '', ''
+    by_key = {_norm_theme(k): k for k in keywords}
+    try:
+        themes = {r.get('主题材', '').strip() for r in _rows()}
+    except Exception:  # noqa: BLE001
+        themes = set()
+    matched = _match_theme(theme, themes) if themes else None
+    if matched:
+        # 与取数项目的 theme_news.keyword_of 一致：取斜杠前第一段
+        keyword = matched.split('/')[0].strip()
+        if _norm_theme(keyword) in by_key:
+            return by_key[_norm_theme(keyword)], matched
+    matched = _match_theme(theme, keywords)
+    return (matched, matched) if matched else ('', '')
+
+
+def _news_digest(text, n=120):
+    text = re.sub(r'\s+', ' ', str(text or '')).strip()
+    return text[:n] + ('…' if len(text) > n else '')
+
+
+def theme_news(theme, date='', days=3, limit=5):
+    """某题材近 days 个自然日的资讯（读取数项目生成的 news_cache）。
+
+    只读缓存、不联网。缓存由晚间出片时按当天热门题材抓取，因此不是全量，
+    也不覆盖每个题材和日期；返回条目带原文链接，方便回答时引用。
+    """
+    query = str(theme or '').strip()
+    if not query:
+        raise ValueError('theme 不能为空')
+    by_theme = _news_by_theme()
+    if not by_theme:
+        raise ValueError('没有资讯缓存')
+    all_dates = sorted({
+        str(it.get('date') or '')[:10]
+        for items in by_theme.values() for it in items
+        if str(it.get('date') or '')[:10]
+    })
+    if not all_dates:
+        raise ValueError('资讯缓存为空')
+    end = str(date or '').strip() or all_dates[-1].replace('-', '')
+    end_dt = datetime.strptime(end, '%Y%m%d')
+    days = max(1, min(int(days or 3), 30))
+    start_dt = end_dt - timedelta(days=days - 1)
+    start_s = start_dt.strftime('%Y-%m-%d')
+    end_s = end_dt.strftime('%Y-%m-%d')
+
+    def in_window(item):
+        d = str(item.get('date') or '')[:10]
+        return start_s <= d <= end_s
+
+    keyword, matched = _news_keyword(query)
+    items, seen = [], set()
+    for it in by_theme.get(keyword, []):
+        title = (it.get('title') or '').strip()
+        url = (it.get('url') or '').strip()
+        if not title or not url or not in_window(it):
+            continue
+        if any(noise in title for noise in _NEWS_NOISE):
+            continue
+        if title in seen:
+            continue
+        seen.add(title)
+        items.append({
+            'date': str(it.get('date'))[:10],
+            'title': title,
+            'media': (it.get('mediaName') or '').strip(),
+            'url': url,
+            'digest': _news_digest(it.get('content')),
+        })
+    # 同日内按标题排序，避免抓取顺序变化导致结果不稳定
+    items.sort(key=lambda x: (x['date'], x['title']), reverse=True)
+    available = sorted({
+        k for k, pool in by_theme.items()
+        if any(in_window(it) and (it.get('title') or '').strip()
+               for it in pool)
+    })
+    limit = max(1, min(int(limit or 5), 20))
+    return {
+        'theme': matched, 'keyword': keyword, 'query': query,
+        'date': end, 'days': days,
+        'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end},
+        'count': len(items), 'items': items[:limit],
+        'available': available,
     }
 
 

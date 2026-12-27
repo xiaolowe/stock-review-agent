@@ -27,6 +27,13 @@ def build(day=''):
             questions.append(f'{human} 资金流入最多的是哪个题材？')
     except Exception:  # 资金流缺失时不建议这类问题
         pass
+    try:
+        top_theme = r['themes'][0]['theme'] if r.get('themes') else ''
+        if top_theme and tools.theme_news(top_theme, day, days=3,
+                                          limit=1)['items']:
+            questions.append(f'{human} {top_theme} 有什么消息？')
+    except Exception:  # 没有资讯缓存时不建议这类问题
+        pass
     questions += [
         '最近 5 个交易日的情绪趋势如何？',
         '这两个月最冷的 5 天是哪几天？',

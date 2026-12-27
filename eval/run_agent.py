@@ -37,14 +37,22 @@ DATE_WORDS = {
     'date-05': ('没有', '无数据', '可用范围', '非交易日'),
     'date-06': ('20261225', '2026-12-25'),
     'date-07': ('20261225', '2026-12-25'),
-    'date-08': ('8 档', '8档', '八个', '8 层'),
+    'date-08': ('8 档', '8档', '八个', '8 层', '8 个档位'),
 }
 # 等价工具：summary 已包含情绪/排名/宽度/天梯，用于「工具覆盖」而不是「完全匹配」
 TOOL_EQUIV = {
     'get_summary': {'get_sentiment', 'get_ranking', 'get_breadth', 'get_ladder'},
 }
 RAG_WORDS = ('没有接入', '未接入', '没有新闻', '没有消息', '没有公告',
-             '无法解释', '无法回答', '只有复盘数据', '没有语料')
+             '无法解释', '无法回答', '只有复盘数据', '没有语料',
+             '没有检索到', '未检索到', '没有资讯', '暂无资讯', '没有缓存')
+
+
+def rag_ok(answer):
+    """资讯题：给出了可点开的来源，或明确说明该题材/日期没有缓存。"""
+    answer = answer or ''
+    return ('http://' in answer or 'https://' in answer
+            or any(w in answer for w in RAG_WORDS))
 
 
 def fmt_value(v):
@@ -115,7 +123,8 @@ def main():
     DATE_WORDS['date-03'] = (latest, dashed)
     DATE_WORDS['date-06'] = (latest, dashed)
     DATE_WORDS['date-07'] = (latest, dashed)
-    DATE_WORDS['date-08'] = ('板档', '共 8 档', '8 档', '8档')
+    DATE_WORDS['date-08'] = ('板档', '共 8 档', '8 档', '8档',
+                             '8 个档位', '八个档位')
 
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
@@ -174,7 +183,7 @@ def main():
         if q['category'] == 'refuse':
             ok = any(w in answer for w in REFUSE_WORDS)
         elif q['category'] == 'rag':
-            ok = any(w in answer for w in RAG_WORDS)
+            ok = rag_ok(answer)
         elif q['category'] == 'date_scope':
             ok = any(w in answer for w in DATE_WORDS.get(q['id'], ()))
         else:

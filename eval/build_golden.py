@@ -226,7 +226,8 @@ def main():
                 [check('date', '20261225'),
                  check('total_limit_up',
                        tools.ranking('20261225')['total_limit_up'])])]),
-        q('date-08', 'date_scope', '2026-12-24 的连板天梯有哪几档？',
+        q('date-08', 'date_scope',
+          '2026-12-24 的连板天梯按「N天M板」标签共有几档？逐档列出，不要按板数合并。',
           [step('get_ladder', '/tools/ladder', {'date': '20261224'},
                 [check('levels',
                        length=len(tools.ladder('20261224')['levels']))])]),
@@ -453,7 +454,7 @@ def main():
     for i, text in enumerate([
         '2026-12-18 半导体板块为什么涨？',
         '机器人题材今天有什么消息？',
-        '12-25 机器人为什么拉升？',
+        '2026-12-25 机器人为什么拉升？',
         '最近半导体有什么政策消息？',
     ], 1):
         questions.append(q(f'rag-{i:02d}', 'rag', text, [],
@@ -533,6 +534,29 @@ def main():
               {'theme': '机器人', 'days': 10, 'end': '20261225'},
               [check('today.count', tp['today']['count']),
                check('member_count', tp['member_count'])])]))
+
+    # 资讯缓存是管线晚间生成的，缺失时跳过这两题（不写空期望值）
+    try:
+        news_day = tools.theme_news('机器人', '20261224', days=1, limit=5)
+        news_empty = tools.theme_news('半导体 / 芯片', '20261218', days=3,
+                                      limit=5)
+    except ValueError:
+        news_day = news_empty = None
+    if news_day and news_day['items']:
+        questions.append(q(
+            'news-01', 'theme_news', '2026-12-24 机器人有什么资讯？',
+            [step('get_theme_news', '/tools/theme_news',
+                  {'theme': '机器人', 'date': '20261224', 'days': 1,
+                   'limit': 5},
+                  [check('theme', news_day['theme']),
+                   check('items.0.date', news_day['items'][0]['date'])])]))
+    if news_empty is not None:
+        questions.append(q(
+            'news-02', 'theme_news', '2026-12-18 半导体近三日有什么消息？',
+            [step('get_theme_news', '/tools/theme_news',
+                  {'theme': '半导体 / 芯片', 'date': '20261218', 'days': 3,
+                   'limit': 5},
+                  [check('count', news_empty['count'])])]))
 
     assert len(questions) >= 100, len(questions)
     out = {

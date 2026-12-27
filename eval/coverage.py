@@ -30,7 +30,7 @@ def _sane(result):
     if isinstance(result, dict):
         if not result:
             return False
-        for key in ('members', 'levels', 'themes'):
+        for key in ('members', 'levels', 'themes', 'items'):
             if key in result and not result[key]:
                 return False
     return True

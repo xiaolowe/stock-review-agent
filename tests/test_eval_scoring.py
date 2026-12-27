@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """评测脚本的评分规则测试（不调用模型、不读数据）。"""
-from eval.run_agent import TOOL_EQUIV, present
+from eval.run_agent import TOOL_EQUIV, present, rag_ok
 
 
 def test_present_accepts_date_variants():
@@ -49,3 +49,9 @@ def test_present_accepts_unicode_minus():
     from eval.run_agent import present
     assert present(-1.43, '平均下跌 −1.43%')
     assert present(-1.43, '平均下跌 －1.43%')
+
+
+def test_rag_passes_with_citation_or_no_cache():
+    assert rag_ok('近 3 日检索到 2 条：…… https://finance.eastmoney.com/a/1.html')
+    assert rag_ok('该题材这一窗口没有资讯缓存，未检索到相关报道')
+    assert not rag_ok('机器人今天上涨是因为有新闻')
