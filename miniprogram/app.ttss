@@ -127,3 +127,75 @@ page {
   color: #62748c;
   font-size: 22rpx;
 }
+
+.md-h {
+  display: block;
+  margin: 14rpx 0 8rpx;
+  color: #cfe0f5;
+  font-weight: 600;
+}
+
+.md-h1 { font-size: 34rpx; }
+.md-h2 { font-size: 30rpx; }
+.md-h3 { font-size: 26rpx; }
+
+.md-p {
+  display: block;
+  margin: 6rpx 0;
+}
+
+.md-list {
+  margin: 6rpx 0;
+}
+
+.md-li {
+  display: block;
+  margin: 4rpx 0;
+}
+
+.md-quote {
+  margin: 10rpx 0;
+  padding-left: 16rpx;
+  border-left: 3rpx solid #2f6bff;
+  color: #8fa0b5;
+}
+
+.md-divider {
+  height: 1rpx;
+  margin: 16rpx 0;
+  background: #253243;
+}
+
+.md-table-wrap {
+  width: 100%;
+  margin: 12rpx 0;
+}
+
+.md-table {
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+}
+
+.md-tr {
+  display: flex;
+  border-bottom: 1rpx solid #253243;
+}
+
+.md-th {
+  background: #1a2431;
+}
+
+.md-td {
+  flex: 1;
+  min-width: 140rpx;
+  padding: 10rpx 12rpx;
+  color: #cfe0f5;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.md-th .md-td {
+  color: #7fb0ff;
+  font-weight: 600;
+}

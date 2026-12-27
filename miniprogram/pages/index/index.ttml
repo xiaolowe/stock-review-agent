@@ -27,6 +27,36 @@
     </view>
   </view>
 
+
+  <view class="card" tt:if="{{reportBlocks.length}}">
+    <view class="card-head">
+      <view class="card-title">今日复盘 {{reportDay}}</view>
+      <view class="toggle" bindtap="toggleReport">{{reportOpen ? '收起' : '展开'}}</view>
+    </view>
+    <text class="report-preview" tt:if="{{!reportOpen}}">{{reportPreview}}</text>
+    <block tt:if="{{reportOpen}}">
+      <block tt:for="{{reportBlocks}}" tt:for-item="b" tt:key="index">
+        <text class="md-h md-h{{b.level}}" tt:if="{{b.type === 'heading'}}">{{b.text}}</text>
+        <text class="md-p" tt:if="{{b.type === 'paragraph'}}">{{b.text}}</text>
+        <view class="md-quote" tt:if="{{b.type === 'quote'}}">{{b.text}}</view>
+        <view class="md-divider" tt:if="{{b.type === 'divider'}}"></view>
+        <view class="md-list" tt:if="{{b.type === 'list'}}">
+          <text class="md-li" tt:for="{{b.items}}" tt:for-item="li" tt:key="index">{{b.ordered ? (index + 1) + '. ' : '• '}}{{li}}</text>
+        </view>
+        <scroll-view class="md-table-wrap" scroll-x tt:if="{{b.type === 'table'}}">
+          <view class="md-table">
+            <view class="md-tr md-th">
+              <text class="md-td" tt:for="{{b.headers}}" tt:for-item="h" tt:key="*this">{{h}}</text>
+            </view>
+            <view class="md-tr" tt:for="{{b.rows}}" tt:for-item="row" tt:key="index">
+              <text class="md-td" tt:for="{{row}}" tt:for-item="cell" tt:key="index">{{cell}}</text>
+            </view>
+          </view>
+        </scroll-view>
+      </block>
+    </block>
+  </view>
+
   <view class="card">
     <view class="card-title">试试这样问</view>
     <view class="chips">

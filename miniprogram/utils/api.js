@@ -43,6 +43,9 @@ module.exports = {
   summary(date) {
     return request('/tools/summary' + (date ? '?date=' + date : ''));
   },
+  report() {
+    return request('/report');
+  },
   chat(message, conversationId) {
     const data = { message };
     if (conversationId) data.conversation_id = conversationId;

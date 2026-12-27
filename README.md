@@ -103,7 +103,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
 | `GET /chat/suggestions` | 首屏建议问题（按最新交易日生成） |
-| `GET /report` | 当日复盘报告（收盘后自动生成，含最强题材资讯与链接，首页卡片展示） |
+| `GET /report` | 当日复盘报告（收盘后自动生成，含题材/市场资讯与链接，首页卡片展示） |
 | `GET /reports` | 历史复盘报告列表（日期 + 标题） |
 | `GET /report/{day}.md` | 下载某天的复盘报告（Markdown） |
 | `POST /chat` | 单次对话：`{"message": "...", "history": [...]}`，返回完整回答和图表 |
@@ -429,6 +429,12 @@ analysis/  theme_breadth.py · intraday_events.py ·
 
 `theme_dict.json` / `theme_synonyms.json` 是运行时学习数据，本仓库同样不保留副本，
 agent 从数据目录读取（见上一节）。
+
+## 隐私与协议
+
+- 网页：`/static/privacy.html`、`/static/terms.html`，首页页脚可进入；
+- 小程序：首页「我的」→ 隐私保护指引 / 用户协议；
+- 当前是模板，发布前必须补运营主体和联系邮箱。
 
 ## 文档
 

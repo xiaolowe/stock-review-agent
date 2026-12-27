@@ -5,7 +5,28 @@
       <view class="avatar" tt:if="{{item.role === 'user'}}">我</view>
       <view class="bubble {{item.role}}">
         <view class="ai-tag" tt:if="{{item.role === 'assistant'}}">AI 生成 · 仅数据复盘，不构成投资建议</view>
-        <text class="text">{{item.text}}</text>
+        <block tt:if="{{item.role === 'assistant' && item.blocks.length}}">
+          <block tt:for="{{item.blocks}}" tt:for-item="b" tt:key="index">
+            <text class="md-h md-h{{b.level}}" tt:if="{{b.type === 'heading'}}">{{b.text}}</text>
+            <text class="md-p" tt:if="{{b.type === 'paragraph'}}">{{b.text}}</text>
+            <view class="md-quote" tt:if="{{b.type === 'quote'}}">{{b.text}}</view>
+            <view class="md-divider" tt:if="{{b.type === 'divider'}}"></view>
+            <view class="md-list" tt:if="{{b.type === 'list'}}">
+              <text class="md-li" tt:for="{{b.items}}" tt:for-item="li" tt:key="index">{{b.ordered ? (index + 1) + '. ' : '• '}}{{li}}</text>
+            </view>
+            <scroll-view class="md-table-wrap" scroll-x tt:if="{{b.type === 'table'}}">
+              <view class="md-table">
+                <view class="md-tr md-th">
+                  <text class="md-td" tt:for="{{b.headers}}" tt:for-item="h" tt:key="*this">{{h}}</text>
+                </view>
+                <view class="md-tr" tt:for="{{b.rows}}" tt:for-item="row" tt:key="index">
+                  <text class="md-td" tt:for="{{row}}" tt:for-item="cell" tt:key="index">{{cell}}</text>
+                </view>
+              </view>
+            </scroll-view>
+          </block>
+        </block>
+        <text class="text" tt:else>{{item.text}}</text>
         <view class="steps" tt:if="{{item.steps.length}}">
           <text class="step" tt:for="{{item.steps}}" tt:for-item="s" tt:key="s.tool">{{s.tool}} {{s.ok ? '✓' : '✗'}} {{s.latency_ms}}ms</text>
         </view>

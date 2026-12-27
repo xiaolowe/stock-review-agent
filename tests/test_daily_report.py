@@ -18,6 +18,7 @@ def tmp_db(tmp_path, monkeypatch):
 def test_report_template_asks_for_theme_news():
     q = daily_report.question_for('20261225')
     assert 'get_theme_news' in q
+    assert 'get_market_news' in q
     assert '原文链接' in q
     assert '不要写成涨跌原因' in q
 

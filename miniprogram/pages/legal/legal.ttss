@@ -1,0 +1,11 @@
+.legal .title {
+  margin: 8rpx 0 6rpx;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.legal .sub {
+  color: #8fa0b5;
+  font-size: 22rpx;
+  margin-bottom: 18rpx;
+}

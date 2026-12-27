@@ -17,3 +17,26 @@
 .chips .chip {
   max-width: 100%;
 }
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-head .card-title {
+  margin-bottom: 0;
+}
+
+.toggle {
+  color: #7fb0ff;
+  font-size: 24rpx;
+}
+
+.report-preview {
+  display: block;
+  margin-top: 12rpx;
+  color: #8fa0b5;
+  font-size: 24rpx;
+  line-height: 1.6;
+}

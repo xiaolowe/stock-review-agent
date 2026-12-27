@@ -1,0 +1,8 @@
+<view class="page legal">
+  <view class="title">{{title}}</view>
+  <view class="sub">版本 2026-12-27 · 草案，发布前需补充运营主体与联系邮箱</view>
+  <view class="card" tt:for="{{sections}}" tt:for-item="s" tt:key="index">
+    <view class="card-title">{{s[0]}}</view>
+    <text class="muted">{{s[1]}}</text>
+  </view>
+</view>

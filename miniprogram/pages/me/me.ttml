@@ -7,6 +7,13 @@
     <view class="row"><text>剩余次数</text><text class="muted">{{quota.remaining}} 次</text></view>
   </view>
 
+
+  <view class="card">
+    <view class="card-title">隐私与协议</view>
+    <view class="row" data-type="privacy" bindtap="openLegal"><text>隐私保护指引</text><text class="muted">›</text></view>
+    <view class="row" data-type="terms" bindtap="openLegal"><text>用户协议</text><text class="muted">›</text></view>
+  </view>
+
   <view class="card">
     <view class="card-title">说明</view>
     <text class="muted">全部功能免费，每日次数用于保障服务稳定。数据为每日收盘快照，AI 回答仅供参考，不构成投资建议；交易为 T+1。</text>

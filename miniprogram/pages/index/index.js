@@ -1,11 +1,16 @@
 const api = require('../../utils/api');
+const md = require('../../utils/markdown');
 
 Page({
   data: {
     latestDay: '',
     questions: [],
     summary: null,
-    highest: 0
+    highest: 0,
+    reportBlocks: [],
+    reportPreview: '',
+    reportOpen: false,
+    reportDay: ''
   },
 
   onLoad() {
@@ -34,6 +39,15 @@ Page({
         if (lv.boards > highest) highest = lv.boards;
       });
       this.setData({ summary: sum, highest });
+      return api.report().catch(() => null);
+    }).then((r) => {
+      if (!r || !r.answer) return;
+      const blocks = md.parse(r.answer);
+      this.setData({
+        reportBlocks: blocks,
+        reportPreview: md.preview(blocks, 120) || '点击展开查看今日复盘',
+        reportDay: r.day || ''
+      });
     }).catch(() => {
       tt.showToast({ title: '数据加载失败，请检查服务', icon: 'none' });
     });
@@ -55,5 +69,9 @@ Page({
 
   openMe() {
     tt.navigateTo({ url: '/pages/me/me' });
+  },
+
+  toggleReport() {
+    this.setData({ reportOpen: !this.data.reportOpen });
   }
 });

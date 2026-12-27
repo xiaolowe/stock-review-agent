@@ -25,5 +25,10 @@ Page({
       loggedIn: true,
       quota: r.quota || { used: 0, limit: 10, remaining: 10 }
     });
+  },
+
+  openLegal(e) {
+    const type = e.currentTarget.dataset.type || 'privacy';
+    tt.navigateTo({ url: '/pages/legal/legal?type=' + type });
   }
 });

@@ -2,7 +2,8 @@
   "pages": [
     "pages/index/index",
     "pages/chat/chat",
-    "pages/me/me"
+    "pages/me/me",
+    "pages/legal/legal"
   ],
   "window": {
     "navigationBarTitleText": "舟衡复盘助手",

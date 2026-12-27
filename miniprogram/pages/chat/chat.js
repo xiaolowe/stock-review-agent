@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const fmt = require('../../utils/format');
+const md = require('../../utils/markdown');
 
 Page({
   data: {
@@ -40,7 +41,11 @@ Page({
       }));
       const trace = r.trace_id ? 'trace ' + String(r.trace_id).slice(0, 8) + '…' : '';
       const quota = r.quota ? '今日剩余 ' + r.quota.remaining + ' 次' : '';
-      messages.push({ role: 'assistant', text: fmt.clean(r.answer || '（空回答）'), steps, trace, quota });
+      const answer = r.answer || '（空回答）';
+      messages.push({
+        role: 'assistant', text: fmt.clean(answer), blocks: md.parse(answer),
+        steps, trace, quota
+      });
       if (r.conversation_id) {
         this.conversationId = r.conversation_id;
         tt.setStorageSync('conv_id', this.conversationId);
