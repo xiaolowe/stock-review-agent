@@ -277,11 +277,15 @@ docker run -p 8012:8012 \
 - `PROFILE`：`self`（默认，全部工具、trace 默认开、缓存 300 秒）或 `user`
   （只开放复盘工具、trace 默认关、提示词追加合规段、缓存 1 小时）。两版共用一套代码，
   不 fork；用户版部署必须显式设 `PROFILE=user`。
+- `POLICY_GATE`：用户版可选合规闸门，`1` 开启；默认关闭，开启后回答先过规则 + LLM 审查，
+  流式模式会缓冲回答到审查完成再返回。
 - `SHOW_TRACE`：页面上是否显示 trace；显式设置优先，不设时自用开、用户关；关掉后回答里不再返回 trace_id，`/trace/*` 也返回 404。
 - `IP_ALLOW`：白名单 IP（逗号分隔），不受 `IP_DAILY` 限制，用于自用和运维。
 - 公开部署默认 `REQUIRE_AUTH=0` + `IP_DAILY=30`：未登录用户按 IP 每天 30 次未命中缓存的提问，
   防陌生 IP 刷模型额度；计数落在 `ip_usage` 表，重启不重置；登录用户走 openid 额度。
 - 改配置后：`systemctl restart stock-agent`；看日志：`journalctl -u stock-agent -f`。
+- 定时任务：`deploy/` 里的 systemd timer 每日 17:10 清理 90 天数据，每小时检查数据新鲜度；
+  安装方式见 [deploy/README.md](deploy/README.md)。设 `ALERT_WEBHOOK` 后 stale/no_data 会 POST 告警。
 
 ## 单 Agent（DeepSeek / doubao）
 
@@ -460,4 +464,4 @@ agent 从数据目录读取（见上一节）。
   Planner → Executor → Verifier 在 21 题上通过率无提升、P95 6.22→26.02s（ADR 0018）；
   Data + News 并行在 10 道多源题上来源覆盖 9→10，但通过率 8→7、链接 9→7、平均延迟 7.67→10.47s（ADR 0019）。
   实验开关 `eval/run_agent.py --multi` 与 `eval/parallel_experiment.py` 保留。
-- P5：Java 平台层（会员/权限/配额/审计）；用户版 Policy Gate 已做「规则 + LLM」实验（ADR 0020），待真实流量验证后接入。
+- P5：Java 平台层（会员/权限/配额/审计）；用户版 Policy Gate 已接入可选开关 `POLICY_GATE=1`（ADR 0020），默认关闭，待真实流量验证。

@@ -72,3 +72,10 @@ def test_cache_ttl_default_and_override(monkeypatch):
 def test_answer_cache_key_carries_profile():
     from agent import accounts
     assert accounts.CACHE_VERSION.endswith(profile.current_name())
+
+
+def test_policy_gate_flag(monkeypatch):
+    monkeypatch.delenv('POLICY_GATE', raising=False)
+    assert profile.policy_gate_enabled() is False
+    monkeypatch.setenv('POLICY_GATE', '1')
+    assert profile.policy_gate_enabled() is True

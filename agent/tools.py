@@ -1574,3 +1574,17 @@ def summary(day=''):
     return {'date': day, 'sentiment': sentiment(day),
             'ranking': ranking(day), 'ladder': ladder(day),
             'breadth': breadth(day)}
+
+
+def health():
+    """服务与数据可用性；/health 和 agent.healthcheck 共用。"""
+    try:
+        info = data_health()
+    except Exception:  # noqa: BLE001
+        return {'status': 'no_data', 'latest_day': '', 'lag_days': None,
+                'files': {}}
+    lag = info.get('lag_days')
+    status = 'no_data' if not info.get('latest_day') else (
+        'stale' if lag is not None and lag > 4 else 'ok')
+    return {'status': status, 'latest_day': info['latest_day'],
+            'lag_days': lag, 'files': info['files']}

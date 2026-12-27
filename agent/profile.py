@@ -79,3 +79,11 @@ def trace_visible(name=None):
 
 def prompt_suffix(name=None):
     return PROFILES[name or current_name()].prompt_suffix
+
+
+def policy_gate_enabled():
+    """用户版可选的合规闸门；默认关闭，验证后再在 app.env 打开。"""
+    explicit = os.environ.get('POLICY_GATE')
+    if explicit is not None and explicit.strip():
+        return explicit.strip().lower() in ('1', 'true', 'yes', 'on')
+    return False

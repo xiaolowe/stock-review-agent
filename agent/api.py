@@ -272,16 +272,7 @@ def static_files(path: str):
 @app.get('/health', response_model=HealthOut, tags=['meta'])
 def health():
     """服务和数据是否可用：快照落后交易日 4 天以上判为 stale。"""
-    try:
-        info = tools.data_health()
-    except Exception:  # noqa: BLE001
-        return {'status': 'no_data', 'latest_day': '', 'lag_days': None,
-                'files': {}}
-    lag = info.get('lag_days')
-    status = 'no_data' if not info.get('latest_day') else (
-        'stale' if lag is not None and lag > 4 else 'ok')
-    return {'status': status, 'latest_day': info['latest_day'],
-            'lag_days': lag, 'files': info['files']}
+    return tools.health()
 
 
 @app.get('/days', response_model=DaysOut, tags=['meta'])

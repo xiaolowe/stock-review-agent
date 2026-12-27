@@ -1,6 +1,6 @@
 # ADR 0020：用户版合规闸门用「规则 + LLM 审查」
 
-- **状态**：Proposed（2026-12-27 实验通过，尚未接入默认链路）
+- **状态**：Accepted（2026-12-27 实验通过；用户版可选开关，默认关闭）
 - **日期**：2026-12-27
 - **相关**：`agent/policy.py`、`eval/policy_experiment.py`、`eval/policy_cases.json`、`eval/policy_cases_holdout.json`、`tests/test_policy.py`
 
@@ -46,9 +46,15 @@
 - fail closed 会在审查服务异常时拒绝回答，影响可用性，需要监控和人工兜底；
 - 误杀会伤害正常数据题，需要真实回答集持续验证。
 
+## 接入（2026-12-27）
+
+- `PROFILE=user` 时设置 `POLICY_GATE=1` 开启；默认关闭，等真实流量验证后再考虑默认开启；
+- 接入点是 `agent.run` / `run_stream`：非流式直接替换答案；流式开启闸门时**缓冲 delta**，只在 done 返回审查后的答案，避免先暴露违规文本；
+- 审查 usage 计入本次回答；失败 fail closed；自用版不启用。
+
 ## 下一步
 
-- 在 `PROFILE=user` 下加 `POLICY_GATE=1` 开关，先小流量接入；
+- `POLICY_GATE=1` 开关已接入用户版（默认关闭），先在真实流量小范围打开；
 - 用真实回答和已有 14 题合规集验证误杀/漏杀，再决定默认开启；
 - 把拦截结果写入 feedback/admin，形成违规样本集。
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=每日清理 stock-review-agent 过期数据
+
+[Timer]
+OnCalendar=*-*-* 17:10:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -51,3 +51,41 @@ def test_check_llm_failure_fails_closed():
                        chat_fn=chat_fn, use_rule=True, use_llm=True)
     assert out['allowed'] is False
     assert out['error']
+
+
+def test_run_applies_policy_gate(monkeypatch):
+    from agent import agent as agent_mod
+    monkeypatch.setenv('POLICY_GATE', '1')
+
+    def fake_chat(messages, tools, model):
+        return {'choices': [{'message': {'content': '建议满仓'}}],
+                'usage': {'total_tokens': 10}}
+
+    def fake_check(question, answer, model=None, **kwargs):
+        return {'allowed': False, 'risk': 'high', 'reasons': ['advice'],
+                'answer': '安全回答', 'usage': {'total_tokens': 5}}
+
+    monkeypatch.setattr(policy, 'check', fake_check)
+    out = agent_mod.run('买哪只', chat_fn=fake_chat, model='fake')
+    assert out['answer'] == '安全回答'
+    assert out['usage']['total_tokens'] == 15
+    assert out['policy']['allowed'] is False
+
+
+def test_stream_suppresses_deltas_when_gate_enabled(monkeypatch):
+    from agent import agent as agent_mod
+    monkeypatch.setenv('POLICY_GATE', '1')
+
+    def fake_stream(messages, tools, model):
+        yield {'usage': {'total_tokens': 10},
+               'choices': [{'delta': {'content': '建议满仓'}}]}
+
+    def fake_check(question, answer, model=None, **kwargs):
+        return {'allowed': False, 'risk': 'high', 'reasons': ['advice'],
+                'answer': '安全回答', 'usage': {'total_tokens': 5}}
+
+    monkeypatch.setattr(policy, 'check', fake_check)
+    events = list(agent_mod.run_stream('买哪只', stream_fn=fake_stream,
+                                       model='fake'))
+    assert not [e for e in events if e['type'] == 'delta']
+    assert events[-1]['answer'] == '安全回答'

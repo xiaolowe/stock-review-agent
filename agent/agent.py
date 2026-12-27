@@ -18,7 +18,7 @@ import time
 
 from opentelemetry.trace import Status, StatusCode
 
-from . import llm, prompts
+from . import llm, profile, prompts
 from .tool_specs import TOOLS, ToolError, dispatch, tool_result_content
 from .tracing import (context_of, detached_span, span, span_trace_id,
                       trace_id)
@@ -72,6 +72,21 @@ def build_messages(question, system_prompt=None, history=None):
     return messages
 
 
+
+
+def _policy_gate(question, answer, model, usage):
+    """用户版可选合规闸门；返回 (answer, meta)，默认关闭。"""
+    if not profile.policy_gate_enabled():
+        return answer, None
+    from . import policy
+    result = policy.check(question, answer, model=model)
+    for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+        usage[key] = usage.get(key, 0) + int(
+            (result.get('usage') or {}).get(key) or 0)
+    return result['answer'], {'allowed': result['allowed'],
+                              'risk': result['risk'],
+                              'reasons': result['reasons']}
+
 def run(question, model=None, max_steps=4, chat_fn=None,
         system_prompt=None, history=None, tools=None):
     """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。
@@ -122,10 +137,15 @@ def run(question, model=None, max_steps=4, chat_fn=None,
                 messages.append(_assistant_message(msg))
                 if not calls:
                     answer = msg.get('content') or ''
+                    answer, policy_meta = _policy_gate(question, answer, model,
+                                                       usage)
                     _finish_root(root, answer, step, usage)
-                    return {'answer': answer, 'trace': trace,
-                            'usage': usage, 'steps': step, 'model': model,
-                            'trace_id': trace_id()}
+                    out = {'answer': answer, 'trace': trace,
+                           'usage': usage, 'steps': step, 'model': model,
+                           'trace_id': trace_id()}
+                    if policy_meta:
+                        out['policy'] = policy_meta
+                    return out
 
                 for call in calls:
                     name = (call.get('function') or {}).get('name') or ''
@@ -222,6 +242,7 @@ def run_stream(question, model=None, max_steps=4, history=None,
     """
     stream_fn = stream_fn or llm.chat_stream
     model = model or llm.model_name()
+    gate_on = profile.policy_gate_enabled()
     messages = build_messages(question, system_prompt, history)
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
@@ -266,15 +287,20 @@ def run_stream(question, model=None, max_steps=4, history=None,
         holder['ctx'] = context_of(root)
         for step in range(1, max_steps + 1):
             for kind, text in consume(messages, TOOLS, step):
-                if kind == 'delta':
+                if kind == 'delta' and not gate_on:
                     yield {'type': 'delta', 'text': text}
             content, calls = state['content'], state['calls']
             if not calls:
                 answer = content or ''
+                answer, policy_meta = _policy_gate(question, answer, model,
+                                                   usage)
                 _finish_root(root, answer, step, usage)
-                yield {'type': 'done', 'answer': answer, 'trace': trace,
-                       'usage': usage, 'steps': step, 'model': model,
-                       'fallback': False, 'trace_id': span_trace_id(root)}
+                done = {'type': 'done', 'answer': answer, 'trace': trace,
+                        'usage': usage, 'steps': step, 'model': model,
+                        'fallback': False, 'trace_id': span_trace_id(root)}
+                if policy_meta:
+                    done['policy'] = policy_meta
+                yield done
                 return
 
             messages.append(_tool_call_message(calls))
@@ -323,17 +349,21 @@ def run_stream(question, model=None, max_steps=4, history=None,
                         '直接回答；数据不足就说明缺什么，不要再调用工具。'),
         })
         for kind, text in consume(messages, [], max_steps + 1):
-            if kind == 'delta':
+            if kind == 'delta' and not gate_on:
                 yield {'type': 'delta', 'text': text}
         answer = (state['content'] or '').strip()
         ok = bool(answer)
         if not ok:
             answer = FALLBACK_EMPTY
         root.set_attribute('agent.fallback', True)
+        answer, policy_meta = _policy_gate(question, answer, model, usage)
         _finish_root(root, answer, max_steps + 1, usage, ok=ok)
-        yield {'type': 'done', 'answer': answer, 'trace': trace,
-               'usage': usage, 'steps': max_steps + 1, 'model': model,
-               'fallback': True, 'trace_id': span_trace_id(root)}
+        done = {'type': 'done', 'answer': answer, 'trace': trace,
+                'usage': usage, 'steps': max_steps + 1, 'model': model,
+                'fallback': True, 'trace_id': span_trace_id(root)}
+        if policy_meta:
+            done['policy'] = policy_meta
+        yield done
 
 
 def main():

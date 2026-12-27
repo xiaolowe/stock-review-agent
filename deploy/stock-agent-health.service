@@ -1,0 +1,9 @@
+[Unit]
+Description=stock-review-agent 数据新鲜度检查
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stock-agent
+EnvironmentFile=-/opt/stock-agent/app.env
+ExecStart=/opt/stock-agent/.venv/bin/python -m agent.healthcheck
