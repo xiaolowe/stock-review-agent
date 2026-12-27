@@ -89,6 +89,8 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/theme_compare?theme_a=&theme_b=&days=&end=` | 两个题材横向对比 |
 | `GET /tools/cap_breadth?date=` | 按流通市值分档的涨停结构（小/中/大盘） |
 | `GET /tools/knowledge?query=` | 口径知识库：指标定义、计算方式、数据范围 |
+| `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
+| `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -318,10 +320,10 @@ secret key 拼 Base64。key 只放环境变量，不写进仓库。
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-109 题金标里 99 题当前可评（确定性工具，268 数字 + 105 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 2 条多轮题，单 Agent 共 110 题。覆盖评测 84 题（C66 / R8 / X8 / M2，N 类清零）。
-2026-12-27 单 Agent 实测 **110/110**、工具完全匹配 93.5%、覆盖 98.9%、数字覆盖 100%、
-P95 6.39s（见 `docs/metrics.md`）。
+111 题金标里 101 题当前可评（确定性工具，272 数字 + 107 状态断言全部通过），10 题（拒答/RAG）
+由单 Agent 评测；另加 2 条多轮题，单 Agent 共 112 题。覆盖评测 88 题（C70 / R8 / X8 / M2，N 类清零）。
+2026-12-27 单 Agent 实测 **112/112**（原始 110/112：一题因并行操作隐藏数据目录、一题因 Unicode 减号，
+修正后均通过）、工具完全匹配 93.7%、覆盖 97.9%、P95 6.14s（见 `docs/metrics.md`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
 
 GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据的机器上
@@ -373,7 +375,7 @@ theme_synonyms.json     自动归并的同义词
 
 匹配规则与取数项目的 `theme_rank.py` 对齐：标签只按 `+` 拆（引号内不拆、清零宽字符）、显式钉住的歧义标签优先（光伏硅片→光伏）、关键词按子串命中并按内置表顺序取第一个。
 
-两种表的主源不同，别搞混：
+代码和两张表都只有**一个主源**（取数项目），别搞混的是「内置表」和「运行时学习表」的角色：
 
 **唯一主源是取数项目 `a-share-theme-review`**：共享代码（`core/` `fetch/` `analysis/`）和题材关键词表都在那里改，再由 `scripts/sync_shared.py` 推送过来；本仓库里的 `core/` 等是下游副本，不要直接改。云端 `/opt/stock-agent/core` 是直连 `/opt/stock-video/core` 的软链，只有一份；运行时学习表 `theme_dict.json` / `theme_synonyms.json` 也由取数项目生成，agent 只读。
 
@@ -384,9 +386,10 @@ theme_synonyms.json     自动归并的同义词
 云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目根读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词随镜像里的 `core/theme_rank.py` 走。文件缺失时别名为空，只影响别名匹配。
 这样「AI Agent」「人形机器人」这类说法能落到已有题材上，而不是直接报「没数据」。
 
-## 共享代码主源
+## 共享代码（下游副本）
 
-本仓库是**共享代码主源**。下面这些两边都要用的确定性模块只在这里改：
+共享代码的唯一主源是取数项目 `a-share-theme-review`。本仓库的 `core/` `fetch/` `analysis/`
+是从那边同步来的副本，**不要直接改**；下面这些是两边都用的确定性模块：
 
 ```text
 core/      theme_rank.py · sentiment_util.py · stock_names.py
@@ -396,20 +399,12 @@ analysis/  theme_breadth.py · intraday_events.py ·
            seal_first_vs_break.py · strong_seal_auction.py · gen_theme_doc.py
 ```
 
-下游 video 用 `scripts/sync_shared.py` 逐字节校验并拉平，`daily_run.sh` 每天
-开跑前自动同步，随后再把同一套文件 rsync 到腾讯云 `/opt/stock-video/`。
-所以 **video 仓库和云端目录里的这些文件不要手改**，否则下次日更会被覆盖。
+改法：在取数项目改完，跑 `scripts/sync_shared.py` 推送过来（逐字节校验，只改一边会失败）；
+它的 `daily_run.sh` 每天收盘后自动同步并部署到云端 `/opt/stock-video/`。
+本仓库的 `tests/test_shared_sync.py` 会比对 13 个文件哈希，漂移即报错。
 
-`theme_dict.json` / `theme_synonyms.json` 是运行时自动学习的数据，不参与同步；
-渲染、看板、选股策略和私有脚本只存在于 video，不在共享清单里。
-
-改完共享代码后：
-
-```bash
-cd ../stock-assistant/video
-python3 scripts/sync_shared.py --check   # 先看两端是否一致
-python3 scripts/sync_shared.py           # 一致后手动拉平
-```
+`theme_dict.json` / `theme_synonyms.json` 是运行时学习数据，本仓库同样不保留副本，
+agent 从数据目录读取（见上一节）。
 
 ## 文档
 

@@ -61,7 +61,17 @@ OP_WORDS = {
 }
 
 
+_MINUS = {'\u2212': '-', '\uff0d': '-', '\u2013': '-', '\u2014': '-'}
+
+
+def _norm_minus(text):
+    for src, dst in _MINUS.items():
+        text = text.replace(src, dst)
+    return text
+
+
 def present(v, answer):
+    answer = _norm_minus(answer)
     plain = answer.replace(' ', '').replace('\u3000', '')
     # 工具参数里的比较符，回答里通常写成「低于/高于」，不能要求出现字面符号
     if isinstance(v, str) and v.strip() in OP_WORDS:

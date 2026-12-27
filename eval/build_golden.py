@@ -519,6 +519,21 @@ def main():
         'know-02', 'knowledge', '炸板率怎么计算？',
         [step('get_knowledge', '/tools/knowledge', {'query': '炸板率'}, [])]))
 
+    mf = tools.money_flow('20261225')
+    questions.append(q(
+        'money-01', 'money_flow', '2026-12-25 资金流入最多的是哪个题材？',
+        [step('get_money_flow', '/tools/money_flow', {'date': '20261225'},
+              [check('themes.0.theme', mf['themes'][0]['theme']),
+               check('best.0.name', mf['best'][0]['name'])])]))
+
+    tp = tools.theme_profile('机器人', days=10, end='20261225')
+    questions.append(q(
+        'tprof-01', 'theme_profile', '2026-12-25 机器人这个题材整体情况怎么样？',
+        [step('get_theme_profile', '/tools/theme_profile',
+              {'theme': '机器人', 'days': 10, 'end': '20261225'},
+              [check('today.count', tp['today']['count']),
+               check('member_count', tp['member_count'])])]))
+
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,

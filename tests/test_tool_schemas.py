@@ -16,7 +16,7 @@ EXPECTED_TOOLS = {
     'get_ranking_diff', 'get_run_length', 'get_persistence',
     'get_premium', 'get_stock_profile', 'get_breaks', 'get_auction',
     'get_conditional', 'get_reasons', 'get_theme_compare', 'get_cap_breadth',
-    'get_knowledge',
+    'get_knowledge', 'get_money_flow', 'get_theme_profile',
 }
 
 

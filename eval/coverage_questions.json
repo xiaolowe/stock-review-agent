@@ -1103,6 +1103,62 @@
           }
         }
       ]
+    },
+    {
+      "id": "m-04",
+      "class": "C",
+      "category": "money_flow",
+      "question": "今天资金流入最多的是哪个题材？",
+      "tools": [
+        {
+          "name": "get_money_flow",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "m-05",
+      "class": "C",
+      "category": "money_flow",
+      "question": "机器人今天主力资金净流入多少？",
+      "tools": [
+        {
+          "name": "get_money_flow",
+          "params": {
+            "theme": "机器人"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-01",
+      "class": "C",
+      "category": "theme_profile",
+      "question": "机器人这个题材最近怎么样？",
+      "tools": [
+        {
+          "name": "get_theme_profile",
+          "params": {
+            "theme": "机器人",
+            "days": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-02",
+      "class": "C",
+      "category": "theme_profile",
+      "question": "储能最近十天整体情况如何？",
+      "tools": [
+        {
+          "name": "get_theme_profile",
+          "params": {
+            "theme": "储能 / 新能源",
+            "days": 10
+          }
+        }
+      ]
     }
   ]
 }

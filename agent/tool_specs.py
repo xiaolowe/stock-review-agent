@@ -224,6 +224,44 @@ TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_theme_profile',
+            'description': '题材档案：一次返回某题材的今日家数与排名、最高板、区间涨停总和/日均/'
+                           '最强一天、10 日成员规模、连续进前五天数、当日资金净流入。'
+                           '问「机器人最近怎么样」「某题材整体情况」时用，避免连调多个工具。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'theme': {'type': 'string', 'description': '题材名，支持别名'},
+                    'days': {'type': 'integer', 'minimum': 2, 'maximum': 120,
+                             'description': '区间天数，默认 10'},
+                    'end': {'type': 'string',
+                            'description': '截止日 YYYYMMDD，默认最新'},
+                },
+                'required': ['theme'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_money_flow',
+            'description': '当日涨停股的资金流向：按题材汇总主力净流入，以及净流入最多/'
+                           '最少的个股（单位：元）。覆盖 40 日池内有资金流数据的涨停股。'
+                           '问「资金流入哪个题材」「谁吸金最多」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string', 'description': '交易日 YYYYMMDD'},
+                    'theme': {'type': 'string', 'description': '可选，限定题材'},
+                    'top': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                            'description': '题材和个股各返回几条，默认 5'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_knowledge',
             'description': '口径知识库：查指标定义、计算方式、数据范围与使用边界'
                            '（情绪温度怎么算、炸板率口径、数据是否实时等）。'
@@ -583,6 +621,20 @@ def dispatch(name, args):
                             _int(args, 'boards_min', 1, 1, 20),
                             _num(args, 'seal_amount_min', 0, 0, 1e12),
                             str(args.get('theme') or '').strip())
+    if name == 'get_theme_profile':
+        try:
+            return tools.theme_profile(str(args.get('theme') or '').strip(),
+                                       _int(args, 'days', 10, 2, 120),
+                                       str(args.get('end') or '').strip())
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_money_flow':
+        try:
+            return tools.money_flow(_day(args.get('date')),
+                                    str(args.get('theme') or '').strip(),
+                                    _int(args, 'top', 5, 1, 20))
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_knowledge':
         hits = knowledge.search(str(args.get('query') or ''))
         if not hits:

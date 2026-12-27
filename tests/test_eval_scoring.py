@@ -43,3 +43,9 @@ def test_present_accepts_slash_dates():
     assert present('20261201', '12/01 涨停 64 家')
     assert present('20261201', '12/1 涨停 64 家')
     assert not present('20261201', '12/02 涨停 83 家')
+
+
+def test_present_accepts_unicode_minus():
+    from eval.run_agent import present
+    assert present(-1.43, '平均下跌 −1.43%')
+    assert present(-1.43, '平均下跌 －1.43%')

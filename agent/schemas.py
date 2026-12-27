@@ -164,6 +164,47 @@ class ScreenOut(BaseModel):
     stocks: list[ScreenStock]
 
 
+class ThemeProfileOut(BaseModel):
+    date: str
+    theme: str
+    query: str
+    today: dict = Field(description='count/rank/max_boards')
+    window: dict = Field(description='start/end/days')
+    total: int
+    avg: float
+    max_day: dict = Field(description='date/count')
+    member_count: int = Field(description='近 10 日成员数')
+    top5_streak: int = Field(description='连续进前五的天数')
+    money: dict | None = Field(default=None, description='total_net/covered')
+    points: list[dict]
+
+
+class MoneyStock(BaseModel):
+    code: str
+    name: str
+    theme: str
+    net: int = Field(description='主力净流入（元）')
+    rate: float = Field(description='净流入率（%）')
+    change: float = Field(description='当日涨跌幅（%）')
+
+
+class MoneyTheme(BaseModel):
+    theme: str
+    net: int
+    n: int
+
+
+class MoneyOut(BaseModel):
+    date: str
+    theme: str = ''
+    n: int = Field(description='当日涨停家数')
+    covered: int = Field(description='其中有资金流数据的家数')
+    total_net: int
+    themes: list[MoneyTheme]
+    best: list[MoneyStock]
+    worst: list[MoneyStock]
+
+
 class KnowledgeHit(BaseModel):
     id: str
     title: str

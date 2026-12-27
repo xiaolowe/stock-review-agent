@@ -22,6 +22,11 @@ def build(day=''):
         questions.append(f'{prev} 涨停的股票，第二天整体表现怎么样？')
     except Exception:  # 数据不足时不建议这类问题
         pass
+    try:
+        if tools.money_flow(day, top=1)['themes']:
+            questions.append(f'{human} 资金流入最多的是哪个题材？')
+    except Exception:  # 资金流缺失时不建议这类问题
+        pass
     questions += [
         '最近 5 个交易日的情绪趋势如何？',
         '这两个月最冷的 5 天是哪几天？',

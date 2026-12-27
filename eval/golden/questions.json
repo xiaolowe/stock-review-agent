@@ -3042,6 +3042,60 @@
           "checks": []
         }
       ]
+    },
+    {
+      "id": "money-01",
+      "category": "money_flow",
+      "question": "2026-12-25 资金流入最多的是哪个题材？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_money_flow",
+          "path": "/tools/money_flow",
+          "params": {
+            "date": "20261225"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "themes.0.theme",
+              "value": "网络安全 / 数据"
+            },
+            {
+              "path": "best.0.name",
+              "value": "启明星辰"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tprof-01",
+      "category": "theme_profile",
+      "question": "2026-12-25 机器人这个题材整体情况怎么样？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_profile",
+          "path": "/tools/theme_profile",
+          "params": {
+            "theme": "机器人",
+            "days": 10,
+            "end": "20261225"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "today.count",
+              "value": 2
+            },
+            {
+              "path": "member_count",
+              "value": 88
+            }
+          ]
+        }
+      ]
     }
   ]
 }

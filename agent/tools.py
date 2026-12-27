@@ -819,6 +819,121 @@ def cap_breadth(day=''):
             'unknown': unknown[:5], 'buckets': stats}
 
 
+MONEY_DIR = os.path.join(DATA, 'money_flow')
+
+
+def _money_flows(day):
+    def build():
+        path = os.path.join(MONEY_DIR, f'{day}.csv')
+        if not os.path.exists(path):
+            raise ValueError(f'{day} 没有资金流数据')
+        out = {}
+        with open(path, encoding='utf-8-sig') as f:
+            for row in csv.DictReader(f):
+                code = (row.get('代码') or '').strip()
+                try:
+                    out[code] = {
+                        'net': float(row.get('净流入') or 0),
+                        'rate': float(row.get('净流入率') or 0),
+                        'change': float(row.get('涨跌幅') or 0),
+                    }
+                except (TypeError, ValueError):
+                    continue
+        return out
+    return _cached(('money', day), build)
+
+
+def money_flow(day='', theme='', top=5):
+    """当日涨停股的资金流向：题材净流入汇总，以及净流入最多/最少的个股。"""
+    day = _day(day)
+    flows = _money_flows(day)
+    rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+    matched = ''
+    query = str(theme or '').strip()
+    if query:
+        matched = _match_theme(
+            query, {(r.get('主题材') or '').strip() for r in rows}) or ''
+        if not matched:
+            raise ValueError(f'{day} 没有题材「{query}」的涨停股')
+    items = []
+    for row in rows:
+        flow = flows.get(row['代码'])
+        if flow is None:
+            continue
+        th = (row.get('主题材') or '').strip()
+        if matched and th != matched:
+            continue
+        items.append({'code': row['代码'], 'name': row.get('名称') or '',
+                      'theme': th, 'net': int(flow['net']),
+                      'rate': flow['rate'], 'change': flow['change']})
+    if not items:
+        raise ValueError(f'{day} 的涨停股没有资金流数据')
+    by_theme = {}
+    for item in items:
+        slot = by_theme.setdefault(item['theme'] or '未归类',
+                                   {'theme': item['theme'] or '未归类',
+                                    'net': 0, 'n': 0})
+        slot['net'] += item['net']
+        slot['n'] += 1
+    themes = sorted(by_theme.values(), key=lambda x: -x['net'])
+    ordered = sorted(items, key=lambda x: -x['net'])
+    top = max(1, min(int(top or 5), 20))
+    return {
+        'date': day, 'theme': matched, 'n': len(rows), 'covered': len(items),
+        'total_net': sum(x['net'] for x in items),
+        'themes': themes[:top],
+        'best': ordered[:top],
+        'worst': ordered[::-1][:top],
+    }
+
+
+def theme_profile(theme, days=10, end=''):
+    """题材档案：当日家数排名、区间走势、成员规模、连续性、资金净流入。"""
+    query = str(theme or '').strip()
+    if not query:
+        raise ValueError('theme 不能为空')
+    day = _day(end)
+    rank = ranking(day)
+    matched = _match_theme(query, {t['theme'] for t in rank['themes']}) or ''
+    if not matched:
+        # 当天没上榜的题材，用区间走势里的正式名兜底
+        ts_probe = theme_series(query, end=end, days=days)
+        if not ts_probe:
+            raise ValueError(f'「{query}」最近 {days} 个交易日没有数据')
+        matched = ts_probe['theme']
+    ts = theme_series(matched, end=end, days=days)
+    if not ts:
+        raise ValueError(f'「{matched}」最近 {days} 个交易日没有涨停数据')
+    counts = [p['value'] for p in ts['points']]
+    best = max(ts['points'], key=lambda p: (p['value'], p['date']))
+    today_row = next((t for t in rank['themes'] if t['theme'] == matched), None)
+    rank_pos = next((i + 1 for i, t in enumerate(rank['themes'])
+                     if t['theme'] == matched), None)
+    mem = members(matched, day=day, window=10)
+    persist = persistence(days=20, top=5)
+    streak = next((x['days'] for x in persist['streaks']
+                   if x['theme'] == matched), 0)
+    money = None
+    try:
+        mf = money_flow(day, theme=matched, top=1)
+        money = {'total_net': mf['total_net'], 'covered': mf['covered']}
+    except ValueError:
+        pass
+    return {
+        'date': day, 'theme': matched, 'query': query,
+        'today': {'count': today_row['count'] if today_row else 0,
+                  'rank': rank_pos,
+                  'max_boards': today_row['max_board'] if today_row else 0},
+        'window': {'start': ts['start'], 'end': ts['end'], 'days': len(counts)},
+        'total': sum(counts), 'avg': round(mean(counts), 1),
+        'max_day': {'date': best['date'], 'count': best['value']},
+        'member_count': len(mem['members']) if mem else 0,
+        'top5_streak': streak,
+        'money': money,
+        'points': ts['points'],
+    }
+
+
 def metric_name(value=''):
     key = str(value or 'sentiment').strip().lower()
     if key not in _METRIC_ALIAS:

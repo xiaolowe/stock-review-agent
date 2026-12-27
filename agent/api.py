@@ -55,6 +55,7 @@ from .schemas import (
     LoginOut,
     MeOut,
     MembersOut,
+    MoneyOut,
     PersistenceOut,
     PremiumOut,
     RankingDiffOut,
@@ -72,6 +73,7 @@ from .schemas import (
     TraceOut,
     SummaryOut,
     ThemeCompareOut,
+    ThemeProfileOut,
     ThemeSeriesOut,
     UserOut,
 )
@@ -444,6 +446,36 @@ def get_premium(
     """涨停次日表现：次日涨跌幅、上涨占比、晋级率。"""
     try:
         return tools.premium(_resolve_day(date) if date else '', theme, top)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/theme_profile', response_model=ThemeProfileOut,
+         operation_id='get_theme_profile', tags=['tools'])
+def get_theme_profile(
+    theme: Annotated[str, Query(min_length=1, description='题材名')],
+    days: Annotated[int, Query(ge=2, le=120,
+                               description='区间天数')] = 10,
+    end: DateQuery = '',
+):
+    """题材档案：今日排名、区间走势、成员规模、资金净流入。"""
+    try:
+        return tools.theme_profile(theme, days, _resolve_day(end) if end else '')
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/money_flow', response_model=MoneyOut,
+         operation_id='get_money_flow', tags=['tools'])
+def get_money_flow(
+    date: DateQuery = '',
+    theme: Annotated[str, Query(description='可选，限定题材')] = '',
+    top: Annotated[int, Query(ge=1, le=20,
+                              description='题材/个股各返回几条')] = 5,
+):
+    """当日涨停股的资金流向。"""
+    try:
+        return tools.money_flow(_resolve_day(date), theme, top)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
