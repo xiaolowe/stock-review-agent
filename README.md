@@ -456,4 +456,8 @@ agent 从数据目录读取（见上一节）。
   「为什么」类问题用 `get_market_review` / `get_theme_news` 给行情数据 + 资讯线索，
   明确不确认因果。RAG 的正文/片段检索、向量召回、事件归因与评测扩展已标记暂缓，
   清单见 [docs/metrics.md](docs/metrics.md) 第八节。
-- P4：单 Agent vs 多 Agent 的准确率/延迟/成本对比；P5：Java 平台层（会员/权限/配额/审计）。
+- P4：已做两轮多 Agent 小实验，均未采用，默认保持单 Agent：
+  Planner → Executor → Verifier 在 21 题上通过率无提升、P95 6.22→26.02s（ADR 0018）；
+  Data + News 并行在 10 道多源题上来源覆盖 9→10，但通过率 8→7、链接 9→7、平均延迟 7.67→10.47s（ADR 0019）。
+  实验开关 `eval/run_agent.py --multi` 与 `eval/parallel_experiment.py` 保留。
+- P5：Java 平台层（会员/权限/配额/审计）；用户版 Policy Gate 已做「规则 + LLM」实验（ADR 0020），待真实流量验证后接入。

@@ -73,14 +73,16 @@ def build_messages(question, system_prompt=None, history=None):
 
 
 def run(question, model=None, max_steps=4, chat_fn=None,
-        system_prompt=None, history=None):
+        system_prompt=None, history=None, tools=None):
     """跑一轮问答，返回 {answer, trace, usage, steps, trace_id}。
 
     history 是最近几轮 [{'role': 'user'|'assistant', 'content': ...}]，
     只用来理解指代和省略；历史里的数字不作为答案依据。
+    tools 可传工具 schema 子集（多 Agent 角色隔离用），默认全部。
     """
     chat_fn = chat_fn or chat
     model = model or llm.model_name()
+    active_tools = tools or TOOLS
     messages = build_messages(question, system_prompt, history)
     trace, usage = [], {'prompt_tokens': 0, 'completion_tokens': 0,
                         'total_tokens': 0}
@@ -93,7 +95,7 @@ def run(question, model=None, max_steps=4, chat_fn=None,
                 t0 = time.perf_counter()
                 with span('llm.chat', **{'llm.model': model,
                                          'llm.step': step}) as llm_span:
-                    data = chat_fn(messages, TOOLS, model)
+                    data = chat_fn(messages, active_tools, model)
                     if data.get('usage'):
                         for k in usage:
                             usage[k] += int(data['usage'].get(k) or 0)

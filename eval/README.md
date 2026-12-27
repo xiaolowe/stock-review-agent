@@ -48,6 +48,34 @@ A股/指数/监管/政策等关键词的报道，已剔除海外股市与模板�
 用 `get_market_review` 或 `get_theme_profile + get_theme_news` 给数据与资讯线索，
 回答明确不确认因果，因此归入 C 类。
 
+多 Agent 小实验（默认不启用，仅评测开关）：
+
+```bash
+.venv/bin/python eval/run_agent.py --multi --ids multi-01,rag-01 --out /tmp/p4_multi
+```
+
+链路是 Planner → 单 Agent Executor → Verifier；2026-12-27 在 21 道复杂题上通过率无提升、
+P95 6.22→26.02s、工具完全匹配 81.0%→52.9%，结论是不默认启用（ADR 0018）。
+
+并行专家实验（Data + News 并行，Writer 合并）：
+
+```bash
+.venv/bin/python eval/parallel_experiment.py
+```
+
+10 道多源题上来源覆盖 9→10，但通过率 8→7、链接 9→7、平均延迟 7.67→10.47s、tokens +25%，
+结论同样不默认启用（ADR 0019）。
+
+用户版 Policy Gate 实验（规则 + LLM 审查）：
+
+```bash
+.venv/bin/python eval/policy_experiment.py
+.venv/bin/python eval/policy_experiment.py --cases eval/policy_cases_holdout.json
+```
+
+主集 22 题 + 留出集 10 题：规则召回 75%/20%、误杀 0%；LLM 与混合均 100% 召回、0 误杀；
+混合主集 0.97s / 5,749 tokens。尚未接入默认链路（ADR 0020）。
+
 用户版合规检查（默认 `PROFILE=self`）：
 
 ```bash

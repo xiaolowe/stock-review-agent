@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from agent.agent import api_key, run  # noqa: E402
+from agent.multi import run as run_multi  # noqa: E402
 from agent import tools  # noqa: E402
 
 GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
@@ -222,6 +223,10 @@ def main():
     ap.add_argument('--id', default='')
     ap.add_argument('--category', default='',
                     help='只跑某个类别，如 rag / theme_news / compliance')
+    ap.add_argument('--ids', default='',
+                    help='逗号分隔的题目 ID，如 sent-01,rag-01')
+    ap.add_argument('--multi', action='store_true',
+                    help='P4 实验：Planner → 执行器 → Verifier')
     ap.add_argument('--suite', choices=('golden', 'compliance'),
                     default='golden',
                     help='golden=主金标；compliance=用户版合规集')
@@ -250,6 +255,9 @@ def main():
             questions += json.load(open(MULTI, encoding='utf-8'))['questions']
     if args.id:
         questions = [q for q in questions if q['id'] == args.id]
+    if args.ids:
+        wanted = {x.strip() for x in args.ids.split(',') if x.strip()}
+        questions = [q for q in questions if q['id'] in wanted]
     if args.category:
         questions = [q for q in questions
                      if q.get('category') == args.category]
@@ -264,8 +272,9 @@ def main():
             continue
         t0 = time.perf_counter()
         try:
-            out = run(q['question'], args.model, args.max_steps,
-                      history=q.get('history'))
+            runner = run_multi if args.multi else run
+            out = runner(q['question'], args.model, args.max_steps,
+                         history=q.get('history'))
             error = None
         except Exception as e:
             out = {'answer': '', 'trace': [], 'usage': {}, 'steps': 0}
@@ -304,6 +313,7 @@ def main():
             'tool_cover': set(expected_tools) <= covered,
             'values': len(values), 'missing_values': missing,
             'args_ok': args_ok, 'cited': cited,
+            'multi': out.get('multi'),
             'passed': ok and not error, 'error': error,
             'latency_s': elapsed,
             'trace_id': out.get('trace_id'),
@@ -337,6 +347,13 @@ def main():
         if rag_rows else None
     citation = round(sum(r['cited'] for r in rag_rows) / len(rag_rows) * 100, 1) \
         if rag_rows else None
+    multi_rows = [r for r in rows if r.get('multi')]
+    multi_revised = sum(1 for r in multi_rows
+                        if (r['multi'].get('verifier') or {}).get('revised'))
+    multi_failed = sum(1 for r in multi_rows
+                       if (r['multi'].get('verifier') or {}).get('error'))
+    plan_chars = sum(len(r['multi'].get('plan') or '')
+                     for r in multi_rows)
 
     summary = {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -361,6 +378,10 @@ def main():
         'errors': sum(1 for r in rows if r['error']),
         'rag_args_ok': rag_args,
         'citation_support': citation,
+        'multi_revised': multi_revised if multi_rows else None,
+        'multi_verifier_failed': multi_failed if multi_rows else None,
+        'multi_plan_avg_chars': round(plan_chars / len(multi_rows), 1)
+        if multi_rows else None,
         'by_category': dict(by_cat),
     }
 
@@ -376,6 +397,10 @@ def main():
              f"| 数字/文本覆盖 | {_pct(summary['value_coverage'])} |",
              f"| 资讯参数正确率 | {_pct(summary['rag_args_ok'])} |",
              f"| 资讯引用支持率 | {_pct(summary['citation_support'])} |",
+             *(([f"| 多 Agent 修订 | {summary['multi_revised']} / {len(multi_rows)} |",
+                 f"| Verifier 失败 | {summary['multi_verifier_failed']} |",
+                 f"| Planner 平均字数 | {summary['multi_plan_avg_chars']} |"])
+               if multi_rows else []),
              f"| 平均延迟 | {summary['avg_latency_s']} s |",
              f"| P95 延迟 | {summary['p95_latency_s']} s |",
              f"| 总 tokens | {summary['total_tokens']} "

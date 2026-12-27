@@ -19,5 +19,8 @@
 | [0015](0015-news-cache-rag.md) | 题材资讯用缓存检索，不引入向量库 | Accepted |
 | [0016](0016-disclosure-cache.md) | 公告与研报用收盘缓存检索 | Accepted |
 | [0017](0017-market-news-cache.md) | 市场级资讯用收盘缓存检索 | Accepted |
+| [0018](0018-multi-agent-experiment.md) | 多 Agent 先做可退出的小实验 | Rejected（未达标） |
+| [0019](0019-parallel-specialists.md) | 并行 Data + News 实验 | Rejected（未达标） |
+| [0020](0020-policy-gate.md) | 用户版合规闸门用「规则 + LLM 审查」 | Proposed（实验通过，未接入） |
 
-写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Superseded。
+写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Rejected / Superseded。
