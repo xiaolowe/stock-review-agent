@@ -683,6 +683,17 @@
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
   }
 
+  function setExampleDay(day) {
+    let mmdd = '';
+    if (day && day.length >= 8) {
+      mmdd = `${day.slice(4, 6)}-${day.slice(6, 8)}`;
+    } else {
+      const d = new Date();
+      mmdd = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    input.placeholder = `例如：${mmdd} 的情绪怎么样？`;
+  }
+
   async function loadSuggestions() {
     try {
       const resp = await fetch('/chat/suggestions');
@@ -693,9 +704,11 @@
       latestDay.textContent = day
         ? `数据截至 ${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`
         : '数据未就绪';
+      setExampleDay(day);
       renderChips(suggestChips, suggestions, 6);
     } catch (_) {
       latestDay.textContent = '数据未就绪';
+      setExampleDay('');
       suggestions = [
         '今天的情绪温度是多少？',
         '今天涨停最多的题材是哪个？',
@@ -790,7 +803,7 @@
 
     const load = async (target) => {
       try {
-        const listResp = await fetch('/reports');
+        const listResp = await fetch('/reports?limit=3');
         if (listResp.ok) {
           const list = (await listResp.json()).reports || [];
           if (list.length) {
@@ -827,7 +840,7 @@
 
   async function loadReport(day) {
     try {
-      const listResp = await fetch('/reports');
+      const listResp = await fetch('/reports?limit=3');
       if (listResp.ok) {
         const list = (await listResp.json()).reports || [];
         if (list.length) {

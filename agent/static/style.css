@@ -260,6 +260,11 @@ textarea::placeholder { color: #62748c; }
   .composer { padding: 8px; gap: 8px; }
   .composer textarea { line-height: 1.5; }
   .footnote { font-size: 10px; }
+  .trace-mask { padding: 10px; }
+  .trace-box { width: 100%; max-height: 84vh; }
+  .trace-head { padding: 10px 12px; }
+  .trace-actions { gap: 6px; }
+  .report-modal-body { padding: 12px; }
 }
 
 /* 回答按 Markdown 渲染：表格、标题、列表、代码 */
@@ -331,13 +336,15 @@ textarea::placeholder { color: #62748c; }
   position: fixed;
   inset: 0;
   background: rgba(4, 8, 12, 0.72);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   z-index: 50;
   padding: 20px;
 }
 .trace-box {
   width: min(720px, 100%);
+  max-width: 100%;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
@@ -345,16 +352,19 @@ textarea::placeholder { color: #62748c; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
 }
 .trace-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
 }
 .trace-title { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
-.trace-actions { display: flex; gap: 8px; }
+.trace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .trace-body { overflow: auto; padding: 8px 0 12px; }
 .trace-row {
   display: flex;
@@ -433,9 +443,12 @@ textarea::placeholder { color: #62748c; }
 .report-actions .ghost { text-decoration: none; }
 
 .report-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 14px 16px;
   overflow: auto;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .report-modal-body table { font-size: 12.5px; }
 .report-modal-body th,
