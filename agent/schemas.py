@@ -193,6 +193,31 @@ class ThemeProfileOut(BaseModel):
     points: list[dict]
 
 
+class ThemeStrengthItem(BaseModel):
+    theme: str
+    rank: int
+    count_rank: int
+    score: float
+    score_int: int
+    level: str = Field(description='强/中/弱')
+    count: int
+    max_board: int
+    ladder2: int = Field(description='2 板及以上家数')
+    breadth: dict | None = Field(default=None, description='up5/down5/covered')
+    persist_days: int
+    persist_window: int
+    net: int | None = Field(default=None, description='当日涨停股净流入（元）')
+    breaks: int
+    parts: dict = Field(description='7 项得分')
+    missing: list[str] = Field(default_factory=list)
+
+
+class ThemeStrengthOut(BaseModel):
+    date: str
+    weights: dict
+    themes: list[ThemeStrengthItem]
+
+
 class MoneyStock(BaseModel):
     code: str
     name: str

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""共享代码漂移检查：取数项目是主源，本地同时存在时 13 个共享文件必须一致。
+"""共享代码漂移检查：取数项目是主源，本地同时存在时 15 个共享文件必须一致。
 
 CI 里没有取数项目，自动跳过；本地提交前跑一遍能挡住「只改了一边」。
 """
@@ -21,6 +21,7 @@ SHARED = [
     'fetch/break_snapshot.py',
     'fetch/auction_snapshot.py',
     'analysis/theme_breadth.py',
+    'analysis/theme_strength.py',
     'analysis/intraday_events.py',
     'analysis/seal_first_vs_break.py',
     'analysis/strong_seal_auction.py',

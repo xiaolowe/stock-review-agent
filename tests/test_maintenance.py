@@ -80,3 +80,23 @@ def test_health_reports_freshness(monkeypatch):
     monkeypatch.setattr(tools, 'data_health', lambda: {
         'latest_day': '', 'lag_days': None, 'files': {}})
     assert client.get('/health').json()['status'] == 'no_data'
+
+
+def test_prune_trace_files(tmp_path):
+    old = _old_day(40)
+    new = _old_day(2)
+    f_old = tmp_path / f'spans-{old}.jsonl'
+    f_new = tmp_path / f'spans-{new}.jsonl'
+    f_old.write_text('0123456789', encoding='utf-8')
+    f_new.write_text('new', encoding='utf-8')
+
+    out = maintenance.prune(days=30, trace_days=30, trace_dir=tmp_path)
+    assert out['traces'] == {'files': 1, 'bytes': 10}
+    assert f_old.exists() is False
+    assert f_new.exists() is True
+
+    f_old.write_text('old', encoding='utf-8')
+    out = maintenance.prune(days=30, trace_days=30, dry_run=True,
+                            trace_dir=tmp_path)
+    assert out['traces']['files'] == 1
+    assert f_old.exists() is True

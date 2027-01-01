@@ -18,7 +18,7 @@ EXPECTED_TOOLS = {
     'get_conditional', 'get_reasons', 'get_theme_compare', 'get_cap_breadth',
     'get_knowledge', 'get_money_flow', 'get_theme_profile',
     'get_theme_news', 'get_market_review', 'get_week_review',
-    'get_market_news', 'get_disclosures',
+    'get_market_news', 'get_disclosures', 'get_theme_strength',
 }
 
 

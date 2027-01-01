@@ -99,6 +99,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/disclosures?query=&date=&days=&limit=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接） |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
+| `GET /tools/theme_strength?date=&top_n=` | 涨停家数前 N 题材强度评分（7 维，0–100，强/中/弱） |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -206,10 +207,12 @@ curl http://127.0.0.1:8012/admin/usage?day=20261226 \
 
 ```bash
 .venv/bin/python -m agent.maintenance --days 90 --dry-run   # 先看会删多少
-.venv/bin/python -m agent.maintenance --days 90             # 真删
+.venv/bin/python -m agent.maintenance --days 90             # 真删（trace 默认 30 天）
+.venv/bin/python -m agent.feedback_export --days 30         # 差评导出为评测候选
 ```
 
-清理范围：`usage` / `cache` / `conversations`（含孤儿 `messages`）按 90 天，`ip_usage` 按 7 天。
+清理范围：`usage` / `cache` / `conversations`（含孤儿 `messages`）按 90 天，`ip_usage` 按 7 天，
+`data/traces/spans-YYYYMMDD.jsonl` 按 30 天（`--trace-days` 可调）。
 建议用 cron 每天凌晨跑一次。
 
 ## 提问日志与缺口反推
@@ -408,7 +411,7 @@ tests/                  工具契约测试
 
 **唯一主源是取数项目 `a-share-theme-review`**：共享代码（`core/` `fetch/` `analysis/`）在那里改，再由 `scripts/sync_shared.py` 推送过来；本仓库里的 `core/` 等是下游副本，不要直接改。关键词表 `theme_keywords.json` 只在取数项目里维护，随 `daily_run` 同步到云端 `core/`，不进入本仓库。云端 `/opt/stock-agent/core`、`data` 是直连 `/opt/stock-video/` 的软链，只有一份；运行时学习表 `theme_dict.json` / `theme_synonyms.json` 也由取数项目生成，agent 只读。
 
-`tests/test_shared_sync.py` 会在本地比对 14 个共享文件的哈希，只改一边测试就会失败。
+`tests/test_shared_sync.py` 会在本地比对 15 个共享文件的哈希，只改一边测试就会失败。
 同义词表是管线自动学习的产物：`a-share-theme-review/scripts/audit_synonyms.py` 可体检（默认查目标题材是否存在，`--strict` 查关键词重合），`--prune` 会删掉「已被内置关键词覆盖且结论一致」的条目；`daily_run` 每天收盘后自动跑一次 --prune。后两份由取数项目维护并持续扩充。合并规则：**内置表优先**，学习别名只补缺；且学习别名的目标题材必须真实存在（内置 36 组或快照里出现过的主题材），题材改名会自动对齐：「百货 / 消费」→「消费 / 百货」按换序归一，「人形机器人」这类旧题材名如果已是某题材的关键词，就落到该题材（→ 机器人），否则丢弃——历史上自动学习写出过 ASIC定制→百货 / 消费 这类错误映射。agent 只读，
 从数据项目 `core/` 读取（本地是 `a-share-theme-review/core/`，云端是 `/opt/stock-video/core/`），
 改完 5 分钟内生效；仓库里不再保留副本，避免两份来源漂移。

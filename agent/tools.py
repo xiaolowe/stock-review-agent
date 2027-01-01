@@ -25,6 +25,7 @@ for _d in ('core', 'fetch', 'analysis'):
 
 from sentiment_util import sentiment as _sentiment  # noqa: E402
 import theme_breadth as _breadth  # noqa: E402
+import theme_strength as _theme_strength  # noqa: E402
 
 from . import profile  # noqa: E402
 
@@ -890,6 +891,20 @@ def money_flow(day='', theme='', top=5):
         'best': ordered[:top],
         'worst': ordered[::-1][:top],
     }
+
+
+def theme_strength(day='', top_n=10):
+    """题材强度：涨停家数前 top_n 题材的 7 维评分（0–100）与分项。"""
+    day = _day(day)
+    top_n = max(1, min(int(top_n or 10), 20))
+
+    def build():
+        out = _theme_strength.build(day, top_n)
+        if not out:
+            raise ValueError(f'{day} 没有可评分的题材')
+        return out
+
+    return _cached(('theme_strength', day, top_n), build)
 
 
 def theme_profile(theme, days=10, end=''):

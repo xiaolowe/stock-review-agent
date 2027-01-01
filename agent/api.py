@@ -80,6 +80,7 @@ from .schemas import (
     ThemeCompareOut,
     ThemeNewsOut,
     ThemeProfileOut,
+    ThemeStrengthOut,
     ThemeSeriesOut,
     UserOut,
     WeekReviewOut,
@@ -459,6 +460,20 @@ def get_theme_profile(
     """题材档案：今日排名、区间走势、成员规模、资金净流入。"""
     try:
         return tools.theme_profile(theme, days, _resolve_day(end) if end else '')
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/theme_strength', response_model=ThemeStrengthOut,
+         operation_id='get_theme_strength', tags=['tools'])
+def get_theme_strength(
+    date: DateQuery = '',
+    top_n: Annotated[int, Query(ge=1, le=20,
+                                description='评分前几名题材')] = 10,
+):
+    """题材强度：涨停家数前 N 题材的 7 维评分。"""
+    try:
+        return tools.theme_strength(_resolve_day(date), top_n)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

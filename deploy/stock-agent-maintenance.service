@@ -6,4 +6,4 @@ After=network.target
 Type=oneshot
 WorkingDirectory=/opt/stock-agent
 EnvironmentFile=-/opt/stock-agent/app.env
-ExecStart=/opt/stock-agent/.venv/bin/python -m agent.maintenance --days 90 --ip-days 7
+ExecStart=/opt/stock-agent/.venv/bin/python -m agent.maintenance --days 90 --ip-days 7 --trace-days 30

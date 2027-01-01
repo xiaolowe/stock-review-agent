@@ -244,6 +244,24 @@ ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_theme_strength',
+            'description': '查某交易日涨停家数前 N 题材的强度评分：涨停家数、最高板、'
+                           '2板+梯队、10日宽度、近5日进前10、资金净流入、封板质量，'
+                           '输出 0–100 得分、强/中/弱和分项。问「哪些题材强」时用。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '交易日 YYYYMMDD；缺省为最新交易日'},
+                    'top_n': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                              'description': '评分前几名题材，默认 10'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_money_flow',
             'description': '当日涨停股的资金流向：按题材汇总主力净流入，以及净流入最多/'
                            '最少的个股（单位：元）。覆盖 40 日池内有资金流数据的涨停股。'
@@ -745,6 +763,12 @@ def dispatch(name, args):
             return tools.theme_profile(str(args.get('theme') or '').strip(),
                                        _int(args, 'days', 10, 2, 120),
                                        str(args.get('end') or '').strip())
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_theme_strength':
+        try:
+            return tools.theme_strength(_day(args.get('date')),
+                                        _int(args, 'top_n', 10, 1, 20))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_money_flow':
