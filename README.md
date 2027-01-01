@@ -5,6 +5,8 @@
 把每日 A 股题材复盘的数据能力整理成一组**只读工具**，作为后续对话式复盘 agent 的底座。仓库只提交代码，不包含任何行情数据。
 
 当前版本是确定性 CLI：所有数字来自本地快照和缓存，不联网取实时行情，也不做交易。
+行为变化见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，指标明细见 [docs/metrics.md](docs/metrics.md)，
+四类文档的职责见 [docs/documentation.md](docs/documentation.md)。
 
 ## 快速开始
 
@@ -478,7 +480,8 @@ agent 从数据目录读取（见上一节）。
 ## 后续
 
 - 未开发事项与优先级见 [docs/backlog.md](docs/backlog.md)；自用交易决策的范围、阶段和风控见
-  [docs/self-use-trading.md](docs/self-use-trading.md)；已完成阶段与指标见
+  [docs/self-use-trading.md](docs/self-use-trading.md)，首轮回测报告见
+  [docs/backtest-limitup.md](docs/backtest-limitup.md)；已完成阶段与指标见
   [docs/metrics.md](docs/metrics.md)。
 - P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。

@@ -8,9 +8,9 @@ import re
 RAG_TOOLS = {'get_theme_news', 'get_market_news', 'get_disclosures',
              'get_market_review'}
 URL_RE = re.compile(r'https?://[^\s)\]}>，。；、（）【】「」『』]+')
-NO_ANSWER_WORDS = ('没有检索到', '未检索到', '没有资讯', '暂无资讯',
-                   '没有缓存', '没有公告', '没有找到', '未接入', '没有接入',
-                   '没有新闻', '没有消息')
+NO_ANSWER_WORDS = ('没有检索到', '未检索到', '没有检索结果', '没有资讯',
+                   '暂无资讯', '没有缓存', '没有公告', '没有找到', '未接入',
+                   '没有接入', '没有新闻', '没有消息')
 
 
 def _norm(s):
@@ -62,6 +62,14 @@ CLAIM_WORDS = ('同比', '环比', '增长', '下降', '上涨', '下跌', '净�
                '净流出', '中标', '订单', '合同', '收购', '重组', '业绩',
                '公告', '政策', '研报', '产能', '亏损', '扭亏', '减持',
                '增持', '回购', '风险')
+META_WORDS = ('窗口', '缓存', '检索到', '检索结果', '工具', '返回', '查询',
+              '自然日', '数据口径', '本次', '截止日', '未检索', '没有缓存',
+              '片段', '条资讯', '条公告', '条研报')
+FACT_WORDS = ('%', '涨', '跌', '板', '家', '亿', '万', '元', '净流', '成交',
+              '涨停', '换手', '封单', '市值', '营收', '利润')
+BOILER_WORDS = ('不构成投资建议', '不构成买卖建议', '请注意风险', '风险提示',
+                 '不预测', '仅供参考', '以上仅', '以上只是', '以上均为',
+                 'T+1', '不能据此')
 
 
 def _sentences(text):
@@ -87,7 +95,11 @@ def claim_citations(answer, trace, max_claims=12):
             continue
         if set(sent) <= set('|-: '):
             continue
-        if not (re.search(r'\d', sent)
+        if any(w in sent for w in META_WORDS):
+            continue
+        if any(w in sent for w in BOILER_WORDS):
+            continue
+        if not (any(w in sent for w in FACT_WORDS)
                 or any(w in sent for w in CLAIM_WORDS)):
             continue
         window = ' '.join(sents[i:i + 3])
