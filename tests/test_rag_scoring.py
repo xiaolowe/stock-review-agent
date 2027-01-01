@@ -58,3 +58,27 @@ def test_url_followed_by_chinese_note_is_supported():
     trace = _trace([{'title': '某资讯', 'url': 'https://example.com/a'}])
     d = R.evaluate('见 https://example.com/a（这条是澄清）', trace)
     assert d['supported_links'] == 1 and d['unsupported_links'] == []
+
+
+def test_recall_prefers_body_snippets_and_gates_pass():
+    trace = [{'tool': 'get_disclosures', 'ok': True, 'result': {
+        'announcements': [{'title': '无关公告', 'date': '2026-12-31',
+                          'url': 'https://example.com/a'}],
+        'snippets': [{'kind': 'report', 'title': '人形机器人行业深度报告',
+                      'date': '2026-12-31',
+                      'url': 'https://example.com/b'}],
+    }}]
+    d = R.evaluate('见 https://example.com/b',
+                   trace, expected_sources=['人形机器人'], k=3)
+    assert d['recall_at_k'] == 1.0 and d['pass'] is True
+    d = R.evaluate('见 https://example.com/a',
+                   trace, expected_sources=['半导体政策'], k=1)
+    assert d['recall_at_k'] == 0.0 and d['pass'] is False
+
+
+def test_expected_no_answer_requires_explicit_phrase():
+    d = R.evaluate('未检索到该日期的公告。', [], expected_no_answer=True)
+    assert d['no_answer_ok'] is True and d['pass'] is True
+    d = R.evaluate('这个日期没有数据。', [], expected_no_answer=True)
+    assert d['no_answer'] is False
+    assert d['no_answer_ok'] is False and d['pass'] is False

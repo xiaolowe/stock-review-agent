@@ -1024,6 +1024,7 @@ def theme_profile(theme, days=10, end=''):
 
 
 NEWS = os.path.join(DATA, 'news_cache.json')
+NEWS_TEXT = os.path.join(DATA, 'news_text.json')
 MARKET_NEWS = os.path.join(DATA, 'market_news_cache.json')
 DISCLOSURE = os.path.join(DATA, 'disclosure_cache.json')
 DISCLOSURE_TEXT = os.path.join(DATA, 'disclosure_text.json')
@@ -1091,12 +1092,86 @@ def _news_digest(text, n=120):
     return text[:n] + ('…' if len(text) > n else '')
 
 
-def theme_news(theme, date='', days=3, limit=5):
+def _news_text():
+    def build():
+        try:
+            with open(NEWS_TEXT, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data.get('items') or {} if isinstance(data, dict) else {}
+    return _cached(('news_text',), build)
+
+
+def _news_snippets(items, terms, limit, fallback=True):
+    """从资讯正文缓存摘出和题材/大盘最相关的段落。"""
+    if limit <= 0:
+        return []
+    texts = _news_text()
+    if not texts:
+        return []
+    terms = sorted({str(t) for t in terms if len(str(t)) >= 2},
+                   key=len, reverse=True)
+    picked, firsts = [], []
+    for rank, it in enumerate(items):
+        url = str(it.get('url') or '').strip()
+        slot = texts.get(url) or {}
+        chunks = _text_chunks(slot.get('text'))
+        if not chunks:
+            continue
+        firsts.append((rank, it, chunks[0]))
+        lead_idx = next((i for i, c in enumerate(chunks) if len(c) >= 24),
+                        None)
+        for idx, chunk in enumerate(chunks):
+            score = sum(min(len(t), 6) for t in terms if t in chunk)
+            if idx == lead_idx:
+                score = max(score, 8)
+            elif idx == 0 and score:
+                score += 2
+            elif idx == 1 and score:
+                score += 1
+            if score:
+                picked.append((score, -rank, -idx, it, chunk))
+    if not picked and fallback:
+        for rank, it, chunk in firsts[:min(3, max(1, limit))]:
+            picked.append((1, -rank, 0, it, chunk))
+    if not picked:
+        return []
+    picked.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
+
+    seen, out, per_url = set(), [], Counter()
+    for score, neg_rank, neg_idx, it, chunk in picked:
+        key = re.sub(r'\s+', '', chunk)[:40]
+        if key in seen:
+            continue
+        url = it.get('url') or ''
+        if per_url[url] >= 1:
+            continue
+        plain = re.sub(r'\s+', '', chunk)
+        if any(plain[i:i + 24] in re.sub(r'\s+', '', x['text'])
+               for x in out for i in range(0, max(1, len(plain) - 23))):
+            continue
+        seen.add(key)
+        per_url[url] += 1
+        out.append({
+            'kind': 'news',
+            'date': it.get('date') or '',
+            'title': it.get('title') or '',
+            'media': it.get('media') or '',
+            'url': it.get('url') or '',
+            'text': chunk[:300],
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def theme_news(theme, date='', days=3, limit=5, snippets=2):
     """某题材近 days 个自然日的资讯（读取数项目生成的 news_cache）。
 
     只读缓存、不联网。缓存由数据项目收盘后按热门前 10 题材预热（出片侧也会
     补前 5），保留 45 天；冷门题材或更早日期可能没有。返回条目带原文链接，
-    方便回答时引用。
+    正文缓存存在时同时返回 snippets（相关段落）。
     """
     query = str(theme or '').strip()
     if not query:
@@ -1149,12 +1224,16 @@ def theme_news(theme, date='', days=3, limit=5):
                for it in pool)
     })
     limit = max(1, min(int(limit or 5), 20))
+    snips = _news_snippets(
+        items, _snippet_terms(query, matched or query, '', ''),
+        max(0, min(int(snippets or 0), 8)))
     return {
         'theme': matched, 'keyword': keyword, 'query': query,
         'date': end, 'days': days,
         'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end},
         'count': len(items), 'items': items[:limit],
         'available': available,
+        'snippets': snips, 'snippet_count': len(snips),
     }
 
 
@@ -1169,8 +1248,8 @@ def _market_news_cache():
     return _cached(('market_news',), build)
 
 
-def market_news(end='', days=3, limit=8):
-    """市场级资讯（A 股/大盘），只读数据项目收盘后生成的缓存。"""
+def market_news(end='', days=3, limit=8, snippets=2):
+    """市场级资讯（A 股/大盘），只读数据项目收盘后生成的缓存；正文有缓存时带 snippets。"""
     cache = _market_news_cache()
     items = cache.get('items') or []
     if not items:
@@ -1188,10 +1267,16 @@ def market_news(end='', days=3, limit=8):
     picked.sort(key=lambda x: (x.get('date') or '', x.get('title') or ''),
                 reverse=True)
     limit = max(1, min(int(limit or 8), 20))
+    terms = ('A股', '沪指', '上证', '深证', '创业板', '科创板', '央行',
+             '证监会', '政策', '监管', '大盘', '降准', '降息', 'IPO',
+             '退市', '指数', '成交额', '市值')
+    snips = _news_snippets(
+        picked, terms, max(0, min(int(snippets or 0), 8)))
     return {
         'date': end_day, 'days': days,
         'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end_day},
         'count': len(picked), 'items': picked[:limit],
+        'snippets': snips, 'snippet_count': len(snips),
     }
 
 

@@ -281,11 +281,12 @@ ALL_TOOLS = [
         'type': 'function',
         'function': {
             'name': 'get_theme_news',
-            'description': '查某题材近几日的资讯缓存：标题、日期、媒体和原文链接。'
-                           '用于「为什么涨」「有什么消息/催化」类问题。'
+            'description': '查某题材近几日的资讯缓存：标题、日期、媒体、原文链接，'
+                           '并摘录正文里与题材最相关的段落（snippets，带原文链接）。'
+                           '用于「为什么涨」「有什么消息/催化」「这条新闻说了什么」类问题。'
                            '资讯来自东方财富搜索并已剔除行情播报模板稿；覆盖收盘后预热的'
                            '近期热门题材（前 10 + 出片前 5），冷门题材或更早日期可能没有，'
-                           '没有缓存就直说未检索到，不要猜测原因。',
+                           '没有缓存就直说未检索到，不要猜测原因；回答正文时必须引用对应链接。',
             'parameters': {
                 'type': 'object',
                 'properties': {
@@ -296,6 +297,8 @@ ALL_TOOLS = [
                              'description': '回看自然日数（含截止日），默认 3'},
                     'limit': {'type': 'integer', 'minimum': 1, 'maximum': 10,
                               'description': '返回几条，默认 5'},
+                    'snippets': {'type': 'integer', 'minimum': 0, 'maximum': 8,
+                                 'description': '返回几条正文片段，默认 2；0 只看标题'},
                 },
                 'required': ['theme'],
             },
@@ -343,10 +346,12 @@ ALL_TOOLS = [
         'type': 'function',
         'function': {
             'name': 'get_market_news',
-            'description': '查最近的市场级资讯（A 股/大盘）：标题、日期、媒体和原文链接。'
-                           '用于「大盘今天有什么消息」「市场有什么政策」类问题。'
+            'description': '查最近的市场级资讯（A 股/大盘）：标题、日期、媒体、原文链接，'
+                           '并摘录正文里与大盘/政策最相关的段落（snippets，带原文链接）。'
+                           '用于「大盘今天有什么消息」「市场有什么政策」「这条新闻说了什么」类问题。'
                            '只覆盖收盘后缓存的近几日 A 股报道，不含海外股市与实时行情；'
-                           '资讯只是线索，不能据此断言涨跌原因，预测性标题只作为媒体观点。',
+                           '资讯只是线索，不能据此断言涨跌原因，预测性标题只作为媒体观点；'
+                           '回答正文时必须引用对应链接。',
             'parameters': {
                 'type': 'object',
                 'properties': {
@@ -356,6 +361,8 @@ ALL_TOOLS = [
                              'description': '回看自然日数，默认 3'},
                     'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
                               'description': '返回几条，默认 8'},
+                    'snippets': {'type': 'integer', 'minimum': 0, 'maximum': 8,
+                                 'description': '返回几条正文片段，默认 2；0 只看标题'},
                 },
             },
         },
@@ -809,7 +816,8 @@ def dispatch(name, args):
         try:
             return tools.theme_news(theme, _day(args.get('date')),
                                     _int(args, 'days', 3, 1, 14),
-                                    _int(args, 'limit', 5, 1, 10))
+                                    _int(args, 'limit', 5, 1, 10),
+                                    _int(args, 'snippets', 2, 0, 8))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_week_review':
@@ -830,7 +838,8 @@ def dispatch(name, args):
         try:
             return tools.market_news(str(args.get('date') or ''),
                                      _int(args, 'days', 3, 1, 30),
-                                     _int(args, 'limit', 8, 1, 20))
+                                     _int(args, 'limit', 8, 1, 20),
+                                     _int(args, 'snippets', 2, 0, 8))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_disclosures':

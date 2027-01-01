@@ -502,10 +502,13 @@ def get_theme_news(
                                description='回看自然日数（含截止日）')] = 3,
     limit: Annotated[int, Query(ge=1, le=10,
                                 description='返回条数')] = 5,
+    snippets: Annotated[int, Query(ge=0, le=8,
+                                   description='正文片段条数')] = 2,
 ):
-    """题材资讯缓存：标题、日期、媒体、原文链接。"""
+    """题材资讯缓存：标题、日期、媒体、原文链接、正文片段。"""
     try:
-        return tools.theme_news(theme, _resolve_day(date), days, limit)
+        return tools.theme_news(theme, _resolve_day(date), days, limit,
+                                snippets)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -545,10 +548,12 @@ def get_market_news(
                                description='回看自然日数')] = 3,
     limit: Annotated[int, Query(ge=1, le=20,
                                 description='返回条数')] = 8,
+    snippets: Annotated[int, Query(ge=0, le=8,
+                                   description='正文片段条数')] = 2,
 ):
     """市场级资讯（A 股/大盘）缓存。"""
     try:
-        return tools.market_news(date, days, limit)
+        return tools.market_news(date, days, limit, snippets)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

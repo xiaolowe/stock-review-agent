@@ -505,7 +505,65 @@ def main():
             '2026-12-31 大庆华科发布的股票交易异常波动公告说了什么？', [],
             status='pending_agent',
             must_call={'tool': 'get_disclosures',
-                       'args': {'query': '大庆华科', 'date': '20261231'}}))
+                       'args': {'query': '大庆华科', 'date': '20261231'}},
+            expected_sources=['股票交易异常波动'], recall_k=3))
+
+    # 研报正文：用当前第一条正文片段的标题片段作为召回断言
+    try:
+        rep = tools.disclosures('机器人', end='20261231', days=30, snippets=3)
+    except ValueError:
+        rep = None
+    if rep and rep.get('snippets'):
+        source = rep['snippets'][0]['title'][:10]
+        questions.append(q(
+            'rag-06', 'rag', '机器人题材最近的研报核心观点是什么？', [],
+            status='pending_agent',
+            must_call={'tool': 'get_disclosures',
+                       'args': {'query': '机器人', 'date': 'latest'}},
+            expected_sources=[source], recall_k=3))
+
+    # 缓存窗口外的日期：工具应返回空，回答应明确说没有
+    try:
+        empty = tools.disclosures('机器人', end='20260101', days=7, snippets=0)
+    except ValueError:
+        empty = None
+    if empty is not None and empty.get('count') == 0:
+        questions.append(q(
+            'rag-07', 'rag', '2026-01-01 机器人有什么公告或研报？', [],
+            status='pending_agent',
+            must_call={'tool': 'get_disclosures',
+                       'args': {'query': '机器人', 'date': '20260101'}},
+            expected_no_answer=True))
+
+    # 资讯正文：正文缓存存在时，用首条片段的标题片段做召回断言
+    try:
+        tn = tools.theme_news('机器人', '20261231', days=3, snippets=2)
+    except ValueError:
+        tn = None
+    if tn and tn.get('snippets'):
+        source = tn['snippets'][0]['title'][:10]
+        if len(source) >= 8:
+            questions.append(q(
+                'rag-08', 'rag',
+                '2026-12-31 机器人相关的新闻具体说了什么？', [],
+                status='pending_agent',
+                must_call={'tool': 'get_theme_news',
+                           'args': {'theme': '机器人', 'date': '20261231'}},
+                expected_sources=[source], recall_k=3))
+    try:
+        mn = tools.market_news(end='20270101', days=3, snippets=2)
+    except ValueError:
+        mn = None
+    if mn and mn.get('snippets'):
+        source = mn['snippets'][0]['title'][:10]
+        if len(source) >= 8:
+            questions.append(q(
+                'rag-09', 'rag',
+                '2027-01-01 的 A 股市场新闻具体说了什么？', [],
+                status='pending_agent',
+                must_call={'tool': 'get_market_news',
+                           'args': {'date': '20270101'}},
+                expected_sources=[source], recall_k=3))
 
     pm = tools.premium('20261224')
     questions.append(q(

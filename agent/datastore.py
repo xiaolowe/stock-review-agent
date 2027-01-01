@@ -25,6 +25,7 @@ PATTERNS = [
     'money_flow/*.csv',
     'intraday/web/pool_close_*.csv',
     'news_cache.json',
+    'news_text.json',
     'market_news_cache.json',
     'disclosure_cache.json',
     'disclosure_text.json',

@@ -56,6 +56,27 @@ def test_news_filters_window_noise_and_duplicates(fake_news):
     assert '半导体' in out['available']
 
 
+def test_news_snippets_use_article_text(fake_news, tmp_path, monkeypatch):
+    path = tmp_path / 'news_text.json'
+    path.write_text(json.dumps({'items': {
+        'https://example.com/a': {
+            'kind': 'theme', 'date': '2026-12-24',
+            'title': '机器人产业大会召开',
+            'media': '测试媒体', 'url': 'https://example.com/a',
+            'text': '机器人产业大会召开\n'
+                    '大会发布了新一代人形机器人，并宣布明年量产。\n'
+                    '多家零部件厂商参加。',
+        },
+    }}, ensure_ascii=False), encoding='utf-8')
+    monkeypatch.setattr(tools, 'NEWS_TEXT', str(path))
+    tools._CACHE.clear()
+    out = tools.theme_news('机器人', '20261224', days=1, snippets=2)
+    assert out['snippet_count'] >= 1
+    assert '新一代人形机器人' in out['snippets'][0]['text']
+    assert out['snippets'][0]['url'] == 'https://example.com/a'
+    tools._CACHE.clear()
+
+
 def test_news_unknown_theme_returns_available(fake_news):
     out = tools.theme_news('不存在', '20261224', days=1)
     assert out['theme'] == '' and out['keyword'] == ''

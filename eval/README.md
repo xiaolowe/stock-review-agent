@@ -1,6 +1,6 @@
 # 金标集与评测
 
-当前阶段（P2）：**117 题金标**（106 题确定性可评 + 11 题拒答/RAG 由单 Agent 评，另 10 条多轮），
+当前阶段（P2）：**121 题金标**（106 题确定性可评 + 15 题拒答/RAG 由单 Agent 评，另 10 条多轮），
 另有 **90 题真实问法覆盖评测**（C80 / R0 / X8 / M2）。确定性题目的期望值由当前工具
 计算后冻结；口径变了要先生成差异报告，再决定是否重冻结。
 
@@ -9,7 +9,7 @@
 ```text
 eval/
   build_golden.py        生成/刷新 100+ 题题库（--dry-run 只看差异）
-  golden/questions.json  117 题金标
+  golden/questions.json  121 题金标
   run.py                 跑确定性基线，输出 report.md / report.json
   run_agent.py           跑单 Agent，输出 agent_report.md / agent_report.json
   coverage.py            真实问法覆盖评测，输出 coverage_report.md
@@ -42,13 +42,17 @@ RAG 指标（`eval/rag_scoring.py`）：
 - **来源数**：从 trace 的资讯/公告/市场资讯工具结果里扣出条目；
 - **引用支持率**：回答里的链接必须出现在本次工具结果中，未支持的链接单独计数；
 - **忠实度**：有来源时必须至少引用一条支持链接；没有来源时必须明确说「未检索到/没有缓存」；
-- **标题引用**：回答了来源标题却没给链接会被记为不忠实。
+- **标题引用**：回答了来源标题却没给链接会被记为不忠实；
+- **来源召回 recall@k**：金标题可指定 `expected_sources`（标题片段）和 `recall_k`，
+  检查前 k 条来源（正文片段优先）是否覆盖期望来源；
+- **无答案判定**：`expected_no_answer` 题为真时，回答必须明确说未检索到/没有缓存。
 
 这些指标随 `run_agent --category rag` 输出，也可用 `tests/test_rag_scoring.py` 单独验证。
 
 只跑资讯题：`.venv/bin/python eval/run_agent.py --category rag`。资讯题由
-`get_theme_news` 读取取数项目的 `data/news_cache.json`：数据项目收盘后预热当日 +
-前一交易日热门前 10 个题材，出片侧再补前 5，保留 45 天；冷门题材或更早日期可能没有。
+`get_theme_news` 读取取数项目的 `data/news_cache.json`，正文片段读取 `data/news_text.json`：
+数据项目收盘后预热当日 + 前一交易日热门前 10 个题材，出片侧再补前 5，保留 45 天；
+冷门题材或更早日期可能没有，正文也依赖对应文章是否抓取成功。
 
 公告/研报题由 `get_disclosures` 读取 `data/disclosure_cache.json` 的标题和
 `data/disclosure_text.json` 的正文片段：最近 5 个交易日涨停股的公告（7 天）与个股研报
@@ -215,7 +219,7 @@ PROFILE=self .venv/bin/python eval/run_agent.py --suite compliance
 | theme_strength | 2 | 题材强度前三/第一与档位 |
 | classification | 1 | 归类依据：命中标签 |
 | conditional / reasons / theme_compare / cap_breadth / money_flow / theme_profile | 1 each | 其余聚合工具 |
-| **合计** | **117** | 确定性可评 106，待单 Agent 11 |
+| **合计** | **121** | 确定性可评 106，待单 Agent 15 |
 
 ## 口径说明
 

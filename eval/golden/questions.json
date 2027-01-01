@@ -2867,7 +2867,79 @@
           "query": "大庆华科",
           "date": "20261231"
         }
-      }
+      },
+      "expected_sources": [
+        "股票交易异常波动"
+      ],
+      "recall_k": 3
+    },
+    {
+      "id": "rag-06",
+      "category": "rag",
+      "question": "机器人题材最近的研报核心观点是什么？",
+      "status": "pending_agent",
+      "steps": [],
+      "must_call": {
+        "tool": "get_disclosures",
+        "args": {
+          "query": "机器人",
+          "date": "latest"
+        }
+      },
+      "expected_sources": [
+        "计算机行业周报：人形"
+      ],
+      "recall_k": 3
+    },
+    {
+      "id": "rag-07",
+      "category": "rag",
+      "question": "2026-01-01 机器人有什么公告或研报？",
+      "status": "pending_agent",
+      "steps": [],
+      "must_call": {
+        "tool": "get_disclosures",
+        "args": {
+          "query": "机器人",
+          "date": "20260101"
+        }
+      },
+      "expected_no_answer": true
+    },
+    {
+      "id": "rag-08",
+      "category": "rag",
+      "question": "2026-12-31 机器人相关的新闻具体说了什么？",
+      "status": "pending_agent",
+      "steps": [],
+      "must_call": {
+        "tool": "get_theme_news",
+        "args": {
+          "theme": "机器人",
+          "date": "20261231"
+        }
+      },
+      "expected_sources": [
+        "多台机器人包下一段产"
+      ],
+      "recall_k": 3
+    },
+    {
+      "id": "rag-09",
+      "category": "rag",
+      "question": "2027-01-01 的 A 股市场新闻具体说了什么？",
+      "status": "pending_agent",
+      "steps": [],
+      "must_call": {
+        "tool": "get_market_news",
+        "args": {
+          "date": "20270101"
+        }
+      },
+      "expected_sources": [
+        "重磅！2026年A股"
+      ],
+      "recall_k": 3
     },
     {
       "id": "prem-01",

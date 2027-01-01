@@ -24,7 +24,8 @@ def _walk(node, tool, out):
         if url or (title and (node.get('media') or node.get('date'))):
             out.append({'tool': tool, 'title': title, 'url': url,
                         'media': node.get('media') or '',
-                        'date': node.get('date') or ''})
+                        'date': node.get('date') or '',
+                        'kind': node.get('kind') or ''})
         for v in node.values():
             _walk(v, tool, out)
     elif isinstance(node, list):
@@ -33,7 +34,10 @@ def _walk(node, tool, out):
 
 
 def source_items(trace):
-    """递归收集 RAG 工具结果里的来源，按 url（无 url 用 title）去重。"""
+    """递归收集 RAG 工具结果里的来源，按 url（无 url 用 title）去重。
+
+    正文片段优先排在前面，便于 recall@k 衡量「模型最先看到的来源」。
+    """
     raw = []
     for call in trace or []:
         if not call.get('ok') or call.get('tool') not in RAG_TOOLS:
@@ -46,15 +50,17 @@ def source_items(trace):
             continue
         seen.add(key)
         out.append(it)
-    return out
+    return ([it for it in out if it.get('kind')]
+            + [it for it in out if not it.get('kind')])
 
 
 def answer_urls(answer):
     return {u.strip('.,;:，。；：|*`') for u in URL_RE.findall(answer or '')}
 
 
-def evaluate(answer, trace, args_ok=True):
-    """返回引用/召回指标；pass 使用更严格的「有来源必须引用」口径。"""
+def evaluate(answer, trace, args_ok=True, expected_sources=None,
+             expected_no_answer=False, k=3):
+    """返回引用/召回/无答案指标；pass 使用更严格的「有来源必须引用」口径。"""
     items = source_items(trace)
     urls = answer_urls(answer)
     known = {it['url'] for it in items if it['url']}
@@ -69,6 +75,25 @@ def evaluate(answer, trace, args_ok=True):
         faithful = bool(supported)
     else:
         faithful = no_answer
+
+    expected = [str(s) for s in (expected_sources or []) if str(s).strip()]
+    top_titles = [_norm(it['title']) for it in items[:max(1, int(k or 3))]]
+    matched = [s for s in expected
+               if any(_norm(s) in title for title in top_titles)]
+    recall = (round(len(matched) / len(expected), 3)
+              if expected else None)
+    if expected_no_answer:
+        no_answer_ok = bool(no_answer)
+    elif expected:
+        no_answer_ok = bool(supported)
+    else:
+        no_answer_ok = None
+
+    passed = bool(args_ok and faithful)
+    if recall is not None:
+        passed = passed and recall >= 0.999
+    if no_answer_ok is not None:
+        passed = passed and no_answer_ok
     return {
         'args_ok': bool(args_ok),
         'sources': len(items),
@@ -80,5 +105,11 @@ def evaluate(answer, trace, args_ok=True):
         if items else 0.0,
         'no_answer': no_answer,
         'faithful': faithful,
-        'pass': bool(args_ok and faithful),
+        'recall_at_k': recall,
+        'recall_k': int(k or 3),
+        'expected_sources': expected,
+        'matched_sources': matched,
+        'no_answer_expected': bool(expected_no_answer),
+        'no_answer_ok': no_answer_ok,
+        'pass': passed,
     }

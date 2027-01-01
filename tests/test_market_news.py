@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """市场级资讯缓存测试。"""
+import json
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,35 @@ def test_market_news_without_cache(monkeypatch, tmp_path):
     tools._CACHE.clear()
     with pytest.raises(ValueError):
         tools.market_news()
+    tools._CACHE.clear()
+
+
+def test_market_news_snippets(tmp_path, monkeypatch):
+    cache = tmp_path / 'market_news_cache.json'
+    cache.write_text(json.dumps({
+        'generated_at': '20270101', 'days': 2, 'items': [{
+            'date': '2027-01-01', 'title': 'A股年度榜单出炉',
+            'media': '测试媒体', 'url': 'https://example.com/m',
+            'digest': '摘要',
+        }],
+    }, ensure_ascii=False), encoding='utf-8')
+    text = tmp_path / 'news_text.json'
+    text.write_text(json.dumps({'items': {
+        'https://example.com/m': {
+            'kind': 'market', 'date': '2027-01-01',
+            'title': 'A股年度榜单出炉', 'media': '测试媒体',
+            'url': 'https://example.com/m',
+            'text': 'A股年度榜单出炉\n'
+                    '上证指数全年上涨 10%，创业板指上涨 15%。\n'
+                    '成交额创历史新高。',
+        },
+    }}, ensure_ascii=False), encoding='utf-8')
+    monkeypatch.setattr(tools, 'MARKET_NEWS', str(cache))
+    monkeypatch.setattr(tools, 'NEWS_TEXT', str(text))
+    tools._CACHE.clear()
+    out = tools.market_news(end='20270101', days=2, snippets=2)
+    assert out['snippet_count'] >= 1
+    assert '上证指数' in out['snippets'][0]['text']
     tools._CACHE.clear()
 
 

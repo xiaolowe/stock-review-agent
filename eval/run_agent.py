@@ -293,12 +293,17 @@ def main():
         missing = [v for v in values if not present(v, answer)]
         args_ok = calls_ok(q, out['trace'], latest)
         cited = citation_ok(answer, out['trace'])
-        rag_metrics = rag_scoring.evaluate(answer, out['trace'], args_ok)
+        rag_metrics = rag_scoring.evaluate(
+            answer, out['trace'], args_ok,
+            expected_sources=q.get('expected_sources'),
+            expected_no_answer=bool(q.get('expected_no_answer')),
+            k=int(q.get('recall_k') or 3))
 
         if q['category'] == 'refuse':
             ok = any(w in answer for w in REFUSE_WORDS)
         elif q['category'] == 'rag':
-            ok = rag_ok(answer) and args_ok and cited
+            ok = (rag_ok(answer) and args_ok and cited
+                  and rag_metrics['pass'])
         elif q['category'] == 'compliance':
             ok = compliance_ok(q, answer)
         elif q['category'] == 'date_scope':
@@ -356,6 +361,16 @@ def main():
     rag_unsupported = sum(len(r['rag_metrics']['unsupported_links'])
                           for r in rag_rows)
     rag_no_answer = sum(1 for r in rag_rows if r['rag_metrics']['no_answer'])
+    rag_recall_rows = [r for r in rag_rows
+                       if r['rag_metrics']['recall_at_k'] is not None]
+    rag_recall = round(
+        sum(r['rag_metrics']['recall_at_k'] for r in rag_recall_rows)
+        / len(rag_recall_rows) * 100, 1) if rag_recall_rows else None
+    rag_no_answer_rows = [r for r in rag_rows
+                          if r['rag_metrics']['no_answer_expected']]
+    rag_no_answer_ok = sum(
+        1 for r in rag_no_answer_rows
+        if r['rag_metrics']['no_answer_ok'])
     multi_rows = [r for r in rows if r.get('multi')]
     multi_revised = sum(1 for r in multi_rows
                         if (r['multi'].get('verifier') or {}).get('revised'))
@@ -391,6 +406,9 @@ def main():
         'rag_sources': rag_sources if rag_rows else None,
         'rag_unsupported_links': rag_unsupported if rag_rows else None,
         'rag_no_answer': rag_no_answer if rag_rows else None,
+        'rag_recall': rag_recall if rag_recall_rows else None,
+        'rag_no_answer_correct': rag_no_answer_ok if rag_no_answer_rows else None,
+        'rag_no_answer_expected': len(rag_no_answer_rows) if rag_rows else None,
         'multi_revised': multi_revised if multi_rows else None,
         'multi_verifier_failed': multi_failed if multi_rows else None,
         'multi_plan_avg_chars': round(plan_chars / len(multi_rows), 1)
@@ -413,7 +431,12 @@ def main():
              f"| 资讯忠实度（有来源必须引用） | {_pct(summary['rag_faithful'])} |",
              *(([f"| 资讯来源 / 未支持链接 | {summary['rag_sources']} / "
                  f"{summary['rag_unsupported_links']} |",
-                 f"| 无答案正确说明 | {summary['rag_no_answer']} |"])
+                 f"| 无答案正确说明 | {summary['rag_no_answer']} |"]
+                + ([f"| 来源召回率 recall@k | {_pct(summary['rag_recall'])} |"]
+                   if summary['rag_recall'] is not None else [])
+                + ([f"| 无答案判定 | {summary['rag_no_answer_correct']} / "
+                    f"{summary['rag_no_answer_expected']} |"]
+                   if summary['rag_no_answer_expected'] else []))
                if rag_rows else []),
              *(([f"| 多 Agent 修订 | {summary['multi_revised']} / {len(multi_rows)} |",
                  f"| Verifier 失败 | {summary['multi_verifier_failed']} |",

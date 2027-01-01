@@ -273,6 +273,9 @@ class ThemeNewsOut(BaseModel):
     count: int = Field(description='窗口内去噪去重后的条数')
     items: list[NewsItem]
     available: list[str] = Field(description='窗口内有资讯的题材关键词')
+    snippets: list[dict] = Field(default_factory=list,
+                                description='新闻正文相关片段')
+    snippet_count: int = 0
 
 
 class MarketNewsOut(BaseModel):
@@ -281,6 +284,9 @@ class MarketNewsOut(BaseModel):
     window: dict = Field(description='start/end')
     count: int
     items: list[NewsItem]
+    snippets: list[dict] = Field(default_factory=list,
+                                description='新闻正文相关片段')
+    snippet_count: int = 0
 
 
 class DisclosuresOut(BaseModel):
