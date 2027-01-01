@@ -267,7 +267,12 @@
     });
   }
 
-  function scrollToBottom() {
+  function scrollToBottom(force = true) {
+    // 用户往上翻看历史时不要强行拉回；流式增量只在接近底部时跟随
+    if (!force) {
+      const near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 140;
+      if (!near) return;
+    }
     chat.scrollTop = chat.scrollHeight;
   }
 
@@ -636,14 +641,21 @@
     md.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
     let answer = '';
     let liveMeta = null;
+    let pending = false;
+    const paint = () => {
+      pending = false;
+      md.innerHTML = answer ? renderMarkdown(answer) : '';
+      scrollToBottom(false);
+    };
     try {
       const result = await streamChat(
         question,
         (piece) => {
-          if (!answer) md.innerHTML = '';
           answer += piece;
-          md.innerHTML = renderMarkdown(answer);
-          scrollToBottom();
+          if (!pending) {
+            pending = true;
+            requestAnimationFrame(paint);
+          }
         },
         (step) => {
           if (!step.ok) return;  // 失败的那次等最终 meta 统一处理
