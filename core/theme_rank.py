@@ -34,8 +34,8 @@ _UA = {
 }
 
 HERE = ROOT
-DICT_PATH = os.path.join(HERE, 'theme_dict.json')
-SYN_PATH = os.path.join(HERE, 'theme_synonyms.json')
+DICT_PATH = os.path.join(HERE, 'core', 'theme_dict.json')
+SYN_PATH = os.path.join(HERE, 'core', 'theme_synonyms.json')
 DATA_DIR = os.path.join(HERE, 'data')
 
 SHARE_CACHE = {}
@@ -84,6 +84,10 @@ KEYWORDS_FILE = 'theme_keywords.json'
 
 def _keywords_path():
     candidates = [
+        # 私有镜像构建时把词表放进 core/，跟 theme_rank.py 同目录
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), KEYWORDS_FILE),
+        # 本机 agent/云端 agent 的数据目录指到取数项目 data/，词表在它的 core/
+        os.path.join(os.path.dirname(os.path.realpath(DATA_DIR)), 'core', KEYWORDS_FILE),
         os.path.join(HERE, KEYWORDS_FILE),
         os.path.join(DATA_DIR, KEYWORDS_FILE),
         os.path.join(os.path.dirname(os.path.realpath(DATA_DIR)), KEYWORDS_FILE),

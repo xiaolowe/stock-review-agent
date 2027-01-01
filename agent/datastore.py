@@ -29,7 +29,7 @@ PATTERNS = [
     'disclosure_cache.json',
 ]
 
-# 关键词表在项目根（数据项目维护，agent 仓库不放副本）；
+# 关键词表在数据项目的 core/（数据项目维护，agent 仓库不放副本）；
 # 上云时按虚拟路径存进 data_files，容器启动落到 data/theme/。
 PROJECT_THEME_FILES = {
     'theme_dict.json': 'theme/theme_dict.json',
@@ -38,7 +38,7 @@ PROJECT_THEME_FILES = {
 
 
 def _theme_source():
-    """关键词表在数据项目根（data 的上级，按软链解析）。"""
+    """关键词表在数据项目的 core/（data 的上级，按软链解析）。"""
     return Path(os.path.dirname(os.path.realpath(DATA_DIR)))
 
 
@@ -59,9 +59,10 @@ def upload(root=None):
     items = [(p.relative_to(root).as_posix(), p) for p in candidates(root)]
     source = _theme_source()
     for name, rel in PROJECT_THEME_FILES.items():
-        path = source / name
-        if path.is_file():
-            items.append((rel, path))
+        for path in (source / 'core' / name, source / name):
+            if path.is_file():
+                items.append((rel, path))
+                break
     conn = db.connect()
     count = total = 0
     try:

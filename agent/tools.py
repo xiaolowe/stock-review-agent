@@ -96,10 +96,11 @@ THEME_BASE = os.path.dirname(os.path.realpath(DATA))
 
 
 def _read_theme_file(name):
-    """按顺序找：data/<name> → data/theme/<name> → 数据项目根/<name>。
+    """按顺序找：data/<name> → data/theme/<name> → 数据项目 core/<name> → 项目根/<name>。
     云端没有数据项目，靠 datastore 把 theme/*.json 随数据包落盘。"""
     for path in (os.path.join(DATA, name),
                  os.path.join(DATA, 'theme', name),
+                 os.path.join(THEME_BASE, 'core', name),
                  os.path.join(THEME_BASE, name)):
         try:
             with open(path, encoding='utf-8') as f:

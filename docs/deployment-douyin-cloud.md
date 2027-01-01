@@ -49,13 +49,18 @@ DOUBAO_MODEL=doubao-lite-32k   # 或 doubao-pro-32k
 
 ### 4. 容器（已完成基础镜像）
 
+抖音云镜像**在私有取数项目里构建**，脚本会把私有题材词表注入镜像：
+
 ```bash
-docker build -t review-agent .
+# 在 a-share-theme-review 根目录执行
+IMAGE=review-agent:douyin PLATFORM=linux/amd64 ./scripts/build_agent_image.sh
+
 docker run -p 8012:8012 \
   -e LLM_PROVIDER=doubao -e DOUBAO_BASE_URL=... -e DOUBAO_API_KEY=... \
-  review-agent
+  review-agent:douyin
 ```
 
+直接从公开 agent 仓库 `docker build` 也能起服务，但不含题材词表，别名匹配会降级。
 镜像不包含 `data/`；抖音云部署必须先把数据导入 MySQL。
 
 ### 5. 抖音云配置
@@ -69,10 +74,16 @@ docker run -p 8012:8012 \
 
 ### 5.5 题材关键词表
 
-- 内置 36 组 / 663 个关键词在 `core/theme_rank.py`，随镜像一起走，无需额外处理；
-- 管线学习到的 `theme_dict.json` / `theme_synonyms.json` 只有项目根一份，
-  `agent.datastore upload` 直接从根目录读取，按 `theme/…` 虚拟路径存进 MySQL，容器启动时落盘到 `data/theme/`；
-- agent 读取顺序：`data/` → `data/theme/` → 数据目录上级，缺文件时别名匹配降级为空。
+- 663 个关键词 / 36 组 / 10 个歧义钉住保存在私有取数项目 `core/theme_keywords.json`，
+  **不进入公开 agent 仓库和公开镜像**；
+- 抖音云镜像用私有取数项目的 `scripts/build_agent_image.sh` 构建：脚本把 `core/` 下
+  `theme_keywords.json` / `theme_dict.json` / `theme_synonyms.json` 复制到构建上下文，
+  Dockerfile 的 `COPY core` 会一并打进镜像；学习表只是兜底，datastore 落盘的 `data/theme/` 优先；
+- 管线学习到的 `theme_dict.json` / `theme_synonyms.json` 仍由 `agent.datastore upload`
+  按 `theme/…` 虚拟路径存进 MySQL，容器启动时落盘到 `data/theme/`；
+- 关键词加载顺序：`core/` 同目录 → 数据项目 `core/theme_keywords.json` → 项目根 → `data/`；
+  学习表读取顺序：`data/` → `data/theme/` → 数据项目 `core/` → 项目根。公开构建缺词表时
+  别名匹配降级为空（标准题材名仍可用），不影响服务启动。
 
 ### 6. 观测
 

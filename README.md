@@ -255,6 +255,10 @@ docker run -p 8012:8012 \
   review-agent
 ```
 
+> 抖音云正式镜像请用私有取数项目的 `scripts/build_agent_image.sh` 构建：
+> 它会把 `theme_keywords.json` 注入镜像的 `core/` 目录；直接从本仓库
+> `docker build` 的镜像不含词表，别名匹配会降级（仅适合公开演示）。
+
 镜像只包含代码，不包含数据；抖音云要求 MySQL 存储，迁移步骤见
 [docs/deployment-douyin-cloud.md](docs/deployment-douyin-cloud.md)（ADR 0008）。
 
@@ -358,6 +362,8 @@ GitHub Actions 在每次 push/PR 跑 `compileall` + `pytest`；有本地数据�
 ```text
 core/
   theme_rank.py      题材归类引擎（词表从私有 theme_keywords.json 加载）
+  theme_keywords.json   内置关键词表（仅私有部署注入，本仓库不包含）
+  theme_dict.json / theme_synonyms.json  运行时学习表（仅私有部署，本仓库不包含）
   sentiment_util.py     情绪温度
   stock_names.py        最新名称缓存（剔除 ST/退市用）
 fetch/
@@ -384,8 +390,6 @@ agent/
   static/               聊天页（index.html / app.js / style.css）
 eval/                   50 题金标与评测脚本
 tests/                  工具契约测试
-theme_dict.json         自动学到的题材
-theme_synonyms.json     自动归并的同义词
 ```
 
 ## 题材别名
@@ -402,13 +406,13 @@ theme_synonyms.json     自动归并的同义词
 
 代码和两张表都只有**一个主源**（取数项目），别搞混的是「内置表」和「运行时学习表」的角色：
 
-**唯一主源是取数项目 `a-share-theme-review`**：共享代码（`core/` `fetch/` `analysis/`）在那里改，再由 `scripts/sync_shared.py` 推送过来；本仓库里的 `core/` 等是下游副本，不要直接改。关键词表 `theme_keywords.json` 只在取数项目里维护，随 `daily_run` 同步到云端 `/opt/stock-video/`，不进入本仓库。云端 `/opt/stock-agent/core`、`data` 是直连 `/opt/stock-video/` 的软链，只有一份；运行时学习表 `theme_dict.json` / `theme_synonyms.json` 也由取数项目生成，agent 只读。
+**唯一主源是取数项目 `a-share-theme-review`**：共享代码（`core/` `fetch/` `analysis/`）在那里改，再由 `scripts/sync_shared.py` 推送过来；本仓库里的 `core/` 等是下游副本，不要直接改。关键词表 `theme_keywords.json` 只在取数项目里维护，随 `daily_run` 同步到云端 `core/`，不进入本仓库。云端 `/opt/stock-agent/core`、`data` 是直连 `/opt/stock-video/` 的软链，只有一份；运行时学习表 `theme_dict.json` / `theme_synonyms.json` 也由取数项目生成，agent 只读。
 
 `tests/test_shared_sync.py` 会在本地比对 14 个共享文件的哈希，只改一边测试就会失败。
 同义词表是管线自动学习的产物：`a-share-theme-review/scripts/audit_synonyms.py` 可体检（默认查目标题材是否存在，`--strict` 查关键词重合），`--prune` 会删掉「已被内置关键词覆盖且结论一致」的条目；`daily_run` 每天收盘后自动跑一次 --prune。后两份由取数项目维护并持续扩充。合并规则：**内置表优先**，学习别名只补缺；且学习别名的目标题材必须真实存在（内置 36 组或快照里出现过的主题材），题材改名会自动对齐：「百货 / 消费」→「消费 / 百货」按换序归一，「人形机器人」这类旧题材名如果已是某题材的关键词，就落到该题材（→ 机器人），否则丢弃——历史上自动学习写出过 ASIC定制→百货 / 消费 这类错误映射。agent 只读，
-从数据目录的上级读取（本地是 `a-share-theme-review/`，云端是 `/opt/stock-video/`），
+从数据项目 `core/` 读取（本地是 `a-share-theme-review/core/`，云端是 `/opt/stock-video/core/`），
 改完 5 分钟内生效；仓库里不再保留副本，避免两份来源漂移。
-云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目根读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词从私有 `theme_keywords.json` 加载（仓库/镜像不内置）。文件缺失时别名为空，只影响别名匹配。
+云端没有取数项目时，靠数据包带上学习增量：`agent.datastore` 直接从数据项目 `core/` 读这两份 JSON，以 `theme/…` 虚拟路径存进 MySQL，容器启动落到 `data/theme/`；内置的 663 个关键词从私有 `theme_keywords.json` 加载（仓库/镜像不内置）。文件缺失时别名为空，只影响别名匹配。
 这样「AI Agent」「人形机器人」这类说法能落到已有题材上，而不是直接报「没数据」。
 
 ## 共享代码（下游副本）
