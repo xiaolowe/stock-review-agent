@@ -76,3 +76,30 @@ def test_admin_feedback_export(admin):
     assert 'attachment' in r.headers['content-disposition']
     assert '20261231 机器人怎么样？' in r.text
     assert '答非所问' in r.text
+
+
+def test_admin_usage_range_summary(admin):
+    conn = db.connect()
+    rows = [
+        (accounts.today(), 'q1', 100, 0, 100.0, 'get_sentiment', 'ok'),
+        (accounts.today(), 'q2', 300, 1, 300.0,
+         'get_sentiment,get_ranking', 'fallback'),
+    ]
+    for day, q, tokens, cached, latency, tools, status in rows:
+        db.execute(
+            conn,
+            'INSERT INTO usage(user_id, day, question, tokens, cached, '
+            'latency_ms, created_at, tools, status, source) '
+            'VALUES(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (day, q, tokens, cached, latency, 'x', tools, status, 'web'))
+    conn.commit()
+    conn.close()
+
+    r = client.get('/admin/usage/summary?days=7', headers=ADMIN)
+    assert r.status_code == 200
+    d = r.json()
+    assert d['requests'] == 2 and d['tokens'] == 400
+    assert d['cached'] == 1 and d['cache_hit'] == 50.0
+    assert d['avg_tokens'] == 200.0 and d['p95_latency_ms'] == 300.0
+    assert d['top_tools'][0] == {'tool': 'get_sentiment', 'n': 2}
+    assert d['statuses'] == {'ok': 1, 'fallback': 1}

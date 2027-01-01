@@ -51,7 +51,7 @@ python -m agent.cli members --theme 机器人 --date 20261216
 
 ## 工具服务（P1）
 
-同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用。当前共 32 个工具：
+同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用。当前共 33 个工具：
 
 ```bash
 .venv/bin/uvicorn agent.api:app --port 8010 --workers 4
@@ -100,6 +100,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/theme_strength?date=&top_n=` | 涨停家数前 N 题材强度评分（7 维，0–100，强/中/弱） |
+| `GET /tools/classification?date=&query=&limit=` | 归类依据：股票/题材的首标签、命中标签和原因 |
 | `GET /tools/ranking_diff?days=` | 题材排名变化、新进/掉出 |
 | `GET /tools/run_length?metric=&op=&value=&end=` | 连续满足条件的天数 |
 | `GET /tools/persistence?days=&top=&streak=` | 连续进前 N 名的题材 |
@@ -121,6 +122,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /admin/feedback?days=&limit=` | 最近回答反馈（需 `X-Admin-Token`） |
 | `GET /admin/feedback/summary?days=` | 反馈汇总：点赞/点踩、按日统计、最近差评 |
 | `GET /admin/feedback/export?days=&limit=` | 差评导出 Markdown（评测候选，需 `X-Admin-Token`） |
+| `GET /admin/usage/summary?days=` | 用量看板：请求、tokens、缓存命中、P95、热门工具 |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
 | `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
 | `GET /admin/codes` | 查看兑换码与使用状态 |
@@ -187,7 +189,7 @@ DATA_FROM_MYSQL=1 uvicorn agent.api:app # 启动时自动 materialize
 
 建议接在每日 16:05 的任务后面；重复运行只会补未缓存的问题（`--force` 可强制重算）。
 
-运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈可以在 `/static/admin.html` 查看，并可下载最近 30 天差评 Markdown（评测候选）：
+运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈、用量和提问日志可以在 `/static/admin.html` 查看，并可下载最近 30 天差评 Markdown（评测候选）：
 
 ```bash
 curl -X POST http://127.0.0.1:8012/admin/codes \
@@ -349,8 +351,8 @@ PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版�
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-115 题金标里 105 题当前可评（确定性工具，275 数字 + 111 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 10 条多轮题，共 125 题（date-02 跳过，实跑 124）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
+116 题金标里 106 题当前可评（确定性工具，277 数字 + 112 状态断言全部通过），10 题（拒答/RAG）
+由单 Agent 评测；另加 10 条多轮题，共 126 题（date-02 跳过，实跑 125）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
 2026-12-27 多轮子集单独跑 **10/10**（工具完全匹配 90%、P95 3.66s）；扩题前全量基线为 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
 top_n=20；补题面与参数后单题复测通过，按修正口径 114/114）、工具完全匹配 93.8%、覆盖 99.0%、P95 6.86s；
 资讯题 2/2、RAG 题 4/4；资讯题参数与引用支持各 4/4（`eval/run_agent.py --category rag`）。

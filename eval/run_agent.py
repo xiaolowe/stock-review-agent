@@ -22,6 +22,10 @@ sys.path.insert(0, ROOT)
 from agent.agent import api_key, run  # noqa: E402
 from agent.multi import run as run_multi  # noqa: E402
 from agent import tools  # noqa: E402
+try:
+    from . import rag_scoring  # noqa: E402
+except ImportError:  # 直接以脚本运行时按同目录导入
+    import rag_scoring  # noqa: E402
 
 GOLD = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
 MULTI = os.path.join(ROOT, 'eval', 'golden', 'multiturn.json')
@@ -293,6 +297,7 @@ def main():
         missing = [v for v in values if not present(v, answer)]
         args_ok = calls_ok(q, out['trace'], latest)
         cited = citation_ok(answer, out['trace'])
+        rag_metrics = rag_scoring.evaluate(answer, out['trace'], args_ok)
 
         if q['category'] == 'refuse':
             ok = any(w in answer for w in REFUSE_WORDS)
@@ -313,6 +318,7 @@ def main():
             'tool_cover': set(expected_tools) <= covered,
             'values': len(values), 'missing_values': missing,
             'args_ok': args_ok, 'cited': cited,
+            'rag_metrics': rag_metrics,
             'multi': out.get('multi'),
             'passed': ok and not error, 'error': error,
             'latency_s': elapsed,
@@ -347,6 +353,13 @@ def main():
         if rag_rows else None
     citation = round(sum(r['cited'] for r in rag_rows) / len(rag_rows) * 100, 1) \
         if rag_rows else None
+    rag_faithful = round(
+        sum(r['rag_metrics']['faithful'] for r in rag_rows)
+        / len(rag_rows) * 100, 1) if rag_rows else None
+    rag_sources = sum(r['rag_metrics']['sources'] for r in rag_rows)
+    rag_unsupported = sum(len(r['rag_metrics']['unsupported_links'])
+                          for r in rag_rows)
+    rag_no_answer = sum(1 for r in rag_rows if r['rag_metrics']['no_answer'])
     multi_rows = [r for r in rows if r.get('multi')]
     multi_revised = sum(1 for r in multi_rows
                         if (r['multi'].get('verifier') or {}).get('revised'))
@@ -378,6 +391,10 @@ def main():
         'errors': sum(1 for r in rows if r['error']),
         'rag_args_ok': rag_args,
         'citation_support': citation,
+        'rag_faithful': rag_faithful,
+        'rag_sources': rag_sources if rag_rows else None,
+        'rag_unsupported_links': rag_unsupported if rag_rows else None,
+        'rag_no_answer': rag_no_answer if rag_rows else None,
         'multi_revised': multi_revised if multi_rows else None,
         'multi_verifier_failed': multi_failed if multi_rows else None,
         'multi_plan_avg_chars': round(plan_chars / len(multi_rows), 1)
@@ -397,6 +414,11 @@ def main():
              f"| 数字/文本覆盖 | {_pct(summary['value_coverage'])} |",
              f"| 资讯参数正确率 | {_pct(summary['rag_args_ok'])} |",
              f"| 资讯引用支持率 | {_pct(summary['citation_support'])} |",
+             f"| 资讯忠实度（有来源必须引用） | {_pct(summary['rag_faithful'])} |",
+             *(([f"| 资讯来源 / 未支持链接 | {summary['rag_sources']} / "
+                 f"{summary['rag_unsupported_links']} |",
+                 f"| 无答案正确说明 | {summary['rag_no_answer']} |"])
+               if rag_rows else []),
              *(([f"| 多 Agent 修订 | {summary['multi_revised']} / {len(multi_rows)} |",
                  f"| Verifier 失败 | {summary['multi_verifier_failed']} |",
                  f"| Planner 平均字数 | {summary['multi_plan_avg_chars']} |"])

@@ -24,13 +24,43 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>回答反馈管理</h1>
+    <h1>反馈与运营管理</h1>
     <div class="bar">
       <input id="token" type="password" placeholder="X-Admin-Token">
       <button id="load" type="button">查询最近 7 天</button>
       <button id="export" type="button">导出最近 30 天差评</button>
     </div>
     <div id="status" class="muted"></div>
+
+    <section class="card" id="usageCard" hidden>
+      <h2 style="font-size:16px;margin:0 0 8px">用量 · 最近 7 天</h2>
+      <div class="stats">
+        <div class="stat"><b id="uRequests">0</b><span class="muted">请求</span></div>
+        <div class="stat"><b id="uTokens">0</b><span class="muted">tokens</span></div>
+        <div class="stat"><b id="uCache">0%</b><span class="muted">缓存命中</span></div>
+        <div class="stat"><b id="uAvg">0</b><span class="muted">平均 tokens/次</span></div>
+        <div class="stat"><b id="uP95">0</b><span class="muted">P95 延迟 ms</span></div>
+      </div>
+      <h3 style="font-size:14px;margin:18px 0 8px">按日</h3>
+      <table><thead><tr><th>日期</th><th>请求</th><th>tokens</th><th>缓存</th></tr></thead><tbody id="usageRows"></tbody></table>
+      <h3 style="font-size:14px;margin:18px 0 8px">热门工具</h3>
+      <div id="usageTools" class="msg"></div>
+    </section>
+
+    <section class="card" id="questionsCard" hidden>
+      <h2 style="font-size:16px;margin:0 0 8px">提问与能力缺口 · 最近 7 天</h2>
+      <div class="stats">
+        <div class="stat"><b id="qTotal">0</b><span class="muted">提问</span></div>
+        <div class="stat"><b id="qFallback">0</b><span class="muted">回退</span></div>
+        <div class="stat"><b id="qError">0</b><span class="muted">失败</span></div>
+      </div>
+      <h3 style="font-size:14px;margin:18px 0 8px">能力缺口</h3>
+      <div id="gapBuckets" class="msg"></div>
+      <h3 style="font-size:14px;margin:18px 0 8px">热门工具</h3>
+      <div id="questionTools" class="msg"></div>
+      <h3 style="font-size:14px;margin:18px 0 8px">今日最近提问</h3>
+      <table><thead><tr><th>时间</th><th>状态</th><th>工具</th><th>问题</th></tr></thead><tbody id="questionRows"></tbody></table>
+    </section>
 
     <section class="card" id="summary" hidden>
       <div class="stats">
@@ -79,10 +109,61 @@
       statusBox.textContent = '加载中…';
       try {
         sessionStorage.setItem('admin_token', tokenInput.value.trim());
-        const [summary, list] = await Promise.all([
+        const [summary, list, usage, qSummary, qList] = await Promise.all([
           get('/admin/feedback/summary?days=7'),
-          get('/admin/feedback?days=7&limit=50')
+          get('/admin/feedback?days=7&limit=50'),
+          get('/admin/usage/summary?days=7'),
+          get('/admin/questions/summary?days=7'),
+          get('/admin/questions?limit=50')
         ]);
+        document.getElementById('questionsCard').hidden = false;
+        document.getElementById('qTotal').textContent =
+          (qSummary.total || 0).toLocaleString();
+        document.getElementById('qFallback').textContent =
+          ((qSummary.by_status || {}).fallback || 0).toLocaleString();
+        document.getElementById('qError').textContent =
+          ((qSummary.by_status || {}).error || 0).toLocaleString();
+        document.getElementById('gapBuckets').textContent =
+          (qSummary.gap_buckets || [])
+            .map((x) => `${x.name} ×${x.n}（${(x.examples || []).slice(0, 2).join('；')}）`)
+            .join('\n') || '暂无命中关键词';
+        document.getElementById('questionTools').textContent =
+          (qSummary.top_tools || []).map((x) => `${x[0]} ×${x[1]}`).join(' · ')
+          || '暂无工具调用';
+        const qRows = document.getElementById('questionRows');
+        qRows.innerHTML = '';
+        (qList.rows || []).forEach((row) => {
+          const tr = el('tr');
+          tr.append(el('td', 'muted', row.created_at || ''),
+                    el('td', row.status === 'ok' ? '' : 'bad', row.status || ''),
+                    el('td', 'muted', row.tools || ''),
+                    el('td', '', row.question || ''));
+          qRows.appendChild(tr);
+        });
+        document.getElementById('usageCard').hidden = false;
+        document.getElementById('uRequests').textContent =
+          (usage.requests || 0).toLocaleString();
+        document.getElementById('uTokens').textContent =
+          (usage.tokens || 0).toLocaleString();
+        document.getElementById('uCache').textContent =
+          (usage.cache_hit || 0) + '%';
+        document.getElementById('uAvg').textContent =
+          (usage.avg_tokens || 0).toLocaleString();
+        document.getElementById('uP95').textContent =
+          (usage.p95_latency_ms || 0).toLocaleString();
+        const usageRows = document.getElementById('usageRows');
+        usageRows.innerHTML = '';
+        (usage.by_day || []).forEach((row) => {
+          const tr = el('tr');
+          tr.append(el('td', '', row.day),
+                    el('td', '', (row.requests || 0).toLocaleString()),
+                    el('td', '', (row.tokens || 0).toLocaleString()),
+                    el('td', '', (row.cached || 0).toLocaleString()));
+          usageRows.appendChild(tr);
+        });
+        document.getElementById('usageTools').textContent =
+          (usage.top_tools || []).map((x) => x.tool + ' ×' + x.n).join(' · ')
+          || '暂无工具调用';
         document.getElementById('summary').hidden = false;
         document.getElementById('total').textContent = summary.total || 0;
         document.getElementById('up').textContent = summary.up || 0;

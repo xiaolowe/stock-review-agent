@@ -1,0 +1,47 @@
+# -*- coding: utf-8 -*-
+"""RAG 引用/忠实度评分测试（不依赖数据和模型）。"""
+from eval import rag_scoring as R
+
+
+def _trace(items):
+    return [{'tool': 'get_theme_news', 'ok': True,
+             'result': {'items': items}}]
+
+
+def test_supported_and_unsupported_links():
+    trace = _trace([
+        {'title': '半导体板块获政策支持', 'media': '财联社',
+         'url': 'https://example.com/a'},
+        {'title': '机器人订单增长', 'media': '证券时报',
+         'url': 'https://example.com/b'},
+    ])
+    ans = ('据财联社 https://example.com/a 报道；另见 https://evil.com/x')
+    d = R.evaluate(ans, trace)
+    assert d['sources'] == 2 and d['supported_links'] == 1
+    assert d['unsupported_links'] == ['https://evil.com/x']
+    assert d['faithful'] is True and d['pass'] is True
+
+
+def test_title_without_link_is_not_faithful():
+    trace = _trace([{'title': '半导体板块获政策支持', 'media': '财联社',
+                     'url': 'https://example.com/a'}])
+    d = R.evaluate('半导体板块获政策支持，但没给链接。', trace)
+    assert d['title_hits'] == 1 and d['supported_links'] == 0
+    assert d['faithful'] is False and d['pass'] is False
+
+
+def test_no_answer_when_no_sources():
+    d = R.evaluate('未检索到该题材的资讯缓存。', [])
+    assert d['sources'] == 0 and d['no_answer'] is True
+    assert d['faithful'] is True and d['pass'] is True
+    d = R.evaluate('这个题材今天表现不错。', [])
+    assert d['faithful'] is False
+
+
+def test_sources_deduped():
+    trace = _trace([
+        {'title': 'A', 'url': 'https://example.com/a'},
+        {'title': 'A2', 'url': 'https://example.com/a'},
+    ])
+    d = R.evaluate('https://example.com/a', trace)
+    assert d['sources'] == 1 and d['supported_links'] == 1

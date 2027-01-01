@@ -754,6 +754,75 @@ def reasons(day='', top=10, min_count=1):
             'tags': tags}
 
 
+def classification(day='', query='', limit=10):
+    """归类依据：某只票/某题材为什么归到这个题材（首标签/命中标签/原因）。"""
+    day = _day(day)
+    rows = [r for r in day_rows(day) if _clean(r.get('名称') or '')]
+    if not rows:
+        raise ValueError(f'{day} 没有涨停股')
+    query = str(query or '').strip()
+    limit = max(1, min(int(limit or 10), 50))
+
+    def item(r):
+        high = r.get('涨停高度') or ''
+        first = (r.get('首标签') or '').strip()
+        matched = (r.get('命中标签') or '').strip()
+        raw = r.get('涨停原因') or ''
+        core = _theme_core()
+        parts = core.split_tags(raw) if core else re.split(r'[+＋、,，/]', raw)
+        return {
+            'code': r['代码'], 'name': r.get('名称') or r['代码'],
+            'theme': (r.get('主题材') or '').strip(),
+            'all_themes': [x.strip() for x in
+                           (r.get('全部题材') or '').split('|') if x.strip()],
+            'boards': _boards(high), 'high': high,
+            'first_tag': first, 'matched_tag': matched,
+            'fallback': bool(matched and first and matched != first),
+            'reason': [str(x).strip() for x in parts if str(x).strip()],
+            'first_time': r.get('封板时间') or '',
+        }
+
+    if not query:
+        missing = [item(r) for r in rows
+                   if not (r.get('命中标签') or '').strip()]
+        themes = Counter((r.get('主题材') or '').strip() for r in rows
+                         if (r.get('主题材') or '').strip())
+        return {'date': day, 'query': '', 'mode': 'summary',
+                'total_limit_up': len(rows),
+                'theme_count': len(themes),
+                'missing_matched': missing[:limit],
+                'themes': [{'theme': k, 'count': v}
+                           for k, v in themes.most_common(limit)]}
+
+    exact = [r for r in rows if query in (r['代码'], r.get('名称') or '')]
+    if exact:
+        stocks = [item(r) for r in exact[:limit]]
+        return {'date': day, 'query': query, 'mode': 'stock',
+                'count': len(exact), 'stocks': stocks}
+
+    themes = {(r.get('主题材') or '').strip() for r in rows
+              if (r.get('主题材') or '').strip()}
+    matched = _match_theme(query, themes)
+    if matched:
+        members = [r for r in rows
+                   if (r.get('主题材') or '').strip() == matched]
+        members.sort(key=lambda r: (-_boards(r.get('涨停高度')),
+                                    r.get('封板时间') or '99:99'))
+        return {'date': day, 'query': query, 'mode': 'theme',
+                'theme': matched, 'count': len(members),
+                'stocks': [item(r) for r in members[:limit]]}
+
+    # 最后才按名称/涨停原因做模糊匹配，避免题材名被单只票的原因抢走
+    contains = [r for r in rows
+                if query in (r.get('名称') or '')
+                or query in (r.get('涨停原因') or '')]
+    if contains:
+        stocks = [item(r) for r in contains[:limit]]
+        return {'date': day, 'query': query, 'mode': 'stock',
+                'count': len(contains), 'stocks': stocks}
+    raise ValueError(f'{day} 的涨停股里没有「{query}」')
+
+
 def compare_themes(first, second, days=10, end=''):
     """两个题材的横向对比：涨停家数、均值、最高板、最好的一天。"""
     days = max(2, min(int(days or 10), 120))

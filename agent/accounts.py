@@ -5,6 +5,7 @@
 """
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -456,3 +457,55 @@ def usage_summary(day=None):
             (day,))
     finally:
         conn.close()
+
+
+def usage_range_summary(days=7):
+    """最近 N 天的用量/成本汇总：请求、tokens、缓存命中、P95、热门工具。"""
+    days = max(1, int(days))
+    cut = _cutoff(days)
+    conn = connect()
+    try:
+        rows = db.fetchall(
+            conn,
+            'SELECT day, tokens, cached, latency_ms, tools, status, source '
+            'FROM usage WHERE day >= ?', (cut,))
+    finally:
+        conn.close()
+    total = len(rows)
+    tokens = sum(int(r.get('tokens') or 0) for r in rows)
+    cached = sum(1 for r in rows if int(r.get('cached') or 0))
+    latencies = sorted(float(r.get('latency_ms') or 0) for r in rows
+                       if float(r.get('latency_ms') or 0) > 0)
+    p95 = (latencies[min(len(latencies) - 1,
+                         math.ceil(len(latencies) * 0.95) - 1)]
+           if latencies else 0.0)
+    by_day = {}
+    tools, statuses, sources = {}, {}, {}
+    for r in rows:
+        day = r.get('day') or ''
+        slot = by_day.setdefault(day, {'day': day, 'requests': 0,
+                                       'tokens': 0, 'cached': 0})
+        slot['requests'] += 1
+        slot['tokens'] += int(r.get('tokens') or 0)
+        slot['cached'] += 1 if int(r.get('cached') or 0) else 0
+        for tool in str(r.get('tools') or '').split(','):
+            tool = tool.strip()
+            if tool:
+                tools[tool] = tools.get(tool, 0) + 1
+        status = r.get('status') or 'ok'
+        statuses[status] = statuses.get(status, 0) + 1
+        source = r.get('source') or 'web'
+        sources[source] = sources.get(source, 0) + 1
+    return {
+        'days': days, 'cutoff_day': cut,
+        'requests': total, 'tokens': tokens, 'cached': cached,
+        'cache_hit': round(cached / total * 100, 1) if total else 0.0,
+        'avg_tokens': round(tokens / total, 1) if total else 0.0,
+        'avg_latency_ms': round(sum(latencies) / len(latencies), 1)
+        if latencies else 0.0,
+        'p95_latency_ms': round(p95, 1),
+        'by_day': [by_day[d] for d in sorted(by_day)],
+        'top_tools': [{'tool': k, 'n': v} for k, v in
+                      sorted(tools.items(), key=lambda kv: (-kv[1], kv[0]))[:10]],
+        'statuses': statuses, 'sources': sources,
+    }

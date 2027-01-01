@@ -3087,6 +3087,33 @@
       ]
     },
     {
+      "id": "cls-01",
+      "category": "classification",
+      "question": "2026-12-31 深中华A 为什么归到有色金属？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_classification",
+          "path": "/tools/classification",
+          "params": {
+            "date": "20261231",
+            "query": "深中华A"
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "stocks.0.theme",
+              "value": "有色金属"
+            },
+            {
+              "path": "stocks.0.matched_tag",
+              "value": "黄金珠宝"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "know-01",
       "category": "knowledge",
       "question": "情绪温度是怎么算出来的？",

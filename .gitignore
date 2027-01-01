@@ -24,6 +24,8 @@ eval/report.md
 eval/report.json
 eval/agent_report.md
 eval/agent_report.json
+eval/rag_report.md
+eval/rag_report.json
 eval/runs/
 eval/stability_report.md
 eval/stability_report.json

@@ -609,6 +609,21 @@ def get_reasons(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@app.get('/tools/classification', operation_id='get_classification',
+         tags=['tools'])
+def get_classification(
+    date: DateQuery = '',
+    query: str = '',
+    limit: Annotated[int, Query(ge=1, le=50,
+                               description='返回个股数')] = 10,
+):
+    """归类依据：股票/题材为什么归到这个题材。"""
+    try:
+        return tools.classification(_resolve_day(date), query, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @app.get('/tools/theme_compare', response_model=ThemeCompareOut,
          operation_id='get_theme_compare', tags=['tools'])
 def get_theme_compare(
@@ -832,6 +847,17 @@ def admin_list_codes(
     """查看最近生成的兑换码与使用状态。"""
     _require_admin(request)
     return {'codes': accounts.list_codes(limit)}
+
+
+@app.get('/admin/usage/summary', tags=['admin'])
+def admin_usage_range_summary(
+    request: Request,
+    days: Annotated[int, Query(ge=1, le=90,
+                               description='统计最近 N 天')] = 7,
+):
+    """最近 N 天用量汇总：请求、tokens、缓存命中、P95、热门工具。"""
+    _require_admin(request)
+    return accounts.usage_range_summary(days)
 
 
 @app.get('/admin/usage', response_model=AdminUsageOut, tags=['admin'])

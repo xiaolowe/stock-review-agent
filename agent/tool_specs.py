@@ -439,6 +439,26 @@ ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_classification',
+            'description': '查某只涨停股/某题材为什么这样归类：首标签、命中标签、'
+                           '是否由后续标签兜底、全部题材和原始涨停原因。'
+                           '问「为什么归到这个题材」时用；query 留空返回当日概览。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '交易日 YYYYMMDD；缺省为最新交易日'},
+                    'query': {'type': 'string',
+                              'description': '股票代码/名称/题材；留空看当日概览'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50,
+                              'description': '返回个股数，默认 10'},
+                },
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_theme_compare',
             'description': '两个题材横向对比：区间内涨停家数总和、日均、最高板、最强的一天。'
                            '问「A 和 B 谁更强」时用。',
@@ -834,6 +854,13 @@ def dispatch(name, args):
             return tools.reasons(_day(args.get('date')),
                                  _int(args, 'top', 10, 1, 30),
                                  _int(args, 'min_count', 1, 1, 50))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_classification':
+        try:
+            return tools.classification(_day(args.get('date')),
+                                        str(args.get('query') or '').strip(),
+                                        _int(args, 'limit', 10, 1, 50))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_theme_compare':

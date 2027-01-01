@@ -564,6 +564,16 @@ def main():
               [check('themes.0.theme', top3[0]['theme']),
                check('themes.0.level', top3[0]['level'])])]))
 
+    cls = tools.classification(latest, '深中华A')
+    c0 = cls['stocks'][0]
+    questions.append(q(
+        'cls-01', 'classification',
+        f'{human(latest)} 深中华A 为什么归到{c0["theme"]}？',
+        [step('get_classification', '/tools/classification',
+              {'date': latest, 'query': '深中华A'},
+              [check('stocks.0.theme', c0['theme']),
+               check('stocks.0.matched_tag', c0['matched_tag'])])]))
+
     # 口径题只校验工具选择：答案是对条目文字的转述，没有可比对的数字
     questions.append(q(
         'know-01', 'knowledge', '情绪温度是怎么算出来的？',
