@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent.api import app
+from agent import tools
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_DATA = (ROOT / 'data' / 'limit_up_snapshots.csv').exists() and \
@@ -38,7 +39,8 @@ def test_premium_theme_filter():
 
 @pytest.mark.skipif(not HAS_DATA, reason='需要本地快照与资金流数据')
 def test_premium_latest_day_without_next_day():
-    r = client.get('/tools/premium', params={'date': '20261225'})
+    day = tools.available_days()[-1]
+    r = client.get('/tools/premium', params={'date': day})
     assert r.status_code == 404
     assert '下一交易日' in r.json()['detail']
 

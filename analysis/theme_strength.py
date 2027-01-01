@@ -129,13 +129,15 @@ def build(day='', top_n=TOP_N):
     if day not in dates:
         return None
     top_n = max(1, min(int(top_n or TOP_N), 20))
-    key = (day, top_n)
-    if key in _CACHE:
-        return _CACHE[key]
+    if day in _CACHE:
+        full = _CACHE[day]
+        return {'date': full['date'], 'weights': full['weights'],
+                'themes': full['themes'][:top_n]}
     stats = _day_stats(rows, day)
     if not stats:
         return None
-    picked = _ranked(stats)[:top_n]
+    # 始终按涨停家数前 10 评分后再截取，避免 top_n 改变归一化基准
+    picked = _ranked(stats)[:TOP_N]
 
     bmap = {}
     try:
@@ -211,8 +213,8 @@ def build(day='', top_n=TOP_N):
     for i, x in enumerate(themes):
         x['rank'] = i + 1
     result = {'date': day, 'weights': dict(w), 'themes': themes}
-    _CACHE[key] = result
-    return result
+    _CACHE[day] = result
+    return {'date': day, 'weights': dict(w), 'themes': themes[:top_n]}
 
 
 def markdown(day=''):

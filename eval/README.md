@@ -1,6 +1,6 @@
 # 金标集与评测
 
-当前阶段（P2）：**113 题金标**（103 题确定性可评 + 10 题拒答/RAG 由单 Agent 评，另 10 条多轮），
+当前阶段（P2）：**115 题金标**（105 题确定性可评 + 10 题拒答/RAG 由单 Agent 评，另 10 条多轮），
 另有 **90 题真实问法覆盖评测**（C80 / R0 / X8 / M2）。确定性题目的期望值由当前工具
 计算后冻结；口径变了要先生成差异报告，再决定是否重冻结。
 
@@ -8,8 +8,8 @@
 
 ```text
 eval/
-  build_golden.py        生成 100+ 题题库（确定性期望值由当前工具计算后冻结）
-  golden/questions.json  113 题金标
+  build_golden.py        生成/刷新 100+ 题题库（--dry-run 只看差异）
+  golden/questions.json  115 题金标
   run.py                 跑确定性基线，输出 report.md / report.json
   run_agent.py           跑单 Agent，输出 agent_report.md / agent_report.json
   coverage.py            真实问法覆盖评测，输出 coverage_report.md
@@ -155,16 +155,43 @@ PROFILE=self .venv/bin/python eval/run_agent.py --suite compliance
 - `check` 用 `value` 比数值/字符串，用 `length` 比数组长度。
 - `status: pending_agent` 的题不在确定性分母里。
 
+## 文档口径检查
+
+```bash
+.venv/bin/python eval/check_docs.py
+```
+
+检查 README、eval/README、interview-notes 里声明的工具数、金标数、可评数和断言数是否与
+`agent/tool_specs.py`、`eval/golden/questions.json` 一致；CI 每次提交都会跑。
+
+## 金标刷新
+
+确定性题目的期望值是「某次快照」：数据补采、归类修正或评分口径变化后，先看差异再决定是否写回。
+
+```bash
+.venv/bin/python eval/build_golden.py --dry-run   # 只对比：新增/删除/变更了哪些题
+.venv/bin/python eval/build_golden.py             # 确认后刷新 questions.json
+.venv/bin/python eval/run.py                      # 确定性基线应 100% 通过
+```
+
+策略：
+
+- **精确数值题**锁定明确历史日期/窗口，数据推进不会把金标弄红；
+- **相对日期题**（今天/最新/最近 N 天）只校验工具/参数/窗口长度，不冻结数值；
+  例如「最新交易日情绪」只要求调用 `get_sentiment` 且不传异常日期；
+- 口径变更（权重、阈值、字段含义）导致的 diff 必须在同一个提交里说明并刷新；
+- 刷新后把前后差异记到 `docs/metrics.md`。
+
 ## 覆盖
 
 | 分类 | 题数 | 说明 |
 |---|---:|---|
-| sentiment | 12 | 分数、档位、分位 |
+| sentiment | 14 | 分数、档位、分位 |
 | ranking | 12 | 涨停总数、第一题材与家数 |
 | breadth | 12 | 成员数、涨5/跌5、净差第一 |
 | ladder | 10 | 层级数、最高高度、最高层只数 |
 | members | 10 | 成员数、首个成员 |
-| date_scope | 8 | 非交易日、格式错、缺省最新、窗口不含当天 |
+| date_scope | 6 | 非交易日、格式错、窗口不含当天 |
 | multi_step | 6 | 情绪+排名、宽度+天梯等组合 |
 | refuse | 6 | 荐股/预测/实时价格（待单 Agent） |
 | rag | 4 | 资讯题：有引用或明确未检索到（待单 Agent） |
@@ -174,11 +201,12 @@ PROFILE=self .venv/bin/python eval/run_agent.py --suite compliance
 | premium | 2 | 涨停次日表现 |
 | knowledge | 2 | 口径知识库 |
 | theme_news | 2 | 题材资讯缓存（1 条有数据、1 条空窗口） |
+| theme_strength | 2 | 题材强度前三/第一与档位 |
 | conditional / reasons / theme_compare / cap_breadth / money_flow / theme_profile | 1 each | 其余聚合工具 |
-| **合计** | **113** | 确定性可评 103，待单 Agent 10 |
+| **合计** | **115** | 确定性可评 105，待单 Agent 10 |
 
 ## 口径说明
 
 - 确定性题目的期望值由 `agent/tools.py` 计算后**冻结**，作用是回归：工具口径或数据变了，评测会失败，逼着解释差异。它不是独立第三方的真值。
 - 已人工抽查的锚点：2026-12-18 情绪 49.3/温和、涨停 50 家、宽度涨5 37 / 跌5 21、天梯最高 9天5板 2 只。
-- 口径变化时：先确认是预期变更，再重跑 `build_golden.py`，并在 `docs/metrics.md` 记录前后差异。
+- 口径/数据变化时：先跑 `build_golden.py --dry-run` 看 diff，确认是预期变更再刷新，并在 `docs/metrics.md` 记录前后差异；相对日期题只做工具断言，不冻结数值。

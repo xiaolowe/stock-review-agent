@@ -51,7 +51,7 @@ python -m agent.cli members --theme 机器人 --date 20261216
 
 ## 工具服务（P1）
 
-同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用：
+同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用。当前共 32 个工具：
 
 ```bash
 .venv/bin/uvicorn agent.api:app --port 8010 --workers 4
@@ -120,6 +120,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /admin/questions/summary?days=` | 提问汇总：状态分布、热门工具、重复问题、能力缺口关键词 |
 | `GET /admin/feedback?days=&limit=` | 最近回答反馈（需 `X-Admin-Token`） |
 | `GET /admin/feedback/summary?days=` | 反馈汇总：点赞/点踩、按日统计、最近差评 |
+| `GET /admin/feedback/export?days=&limit=` | 差评导出 Markdown（评测候选，需 `X-Admin-Token`） |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
 | `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
 | `GET /admin/codes` | 查看兑换码与使用状态 |
@@ -186,7 +187,7 @@ DATA_FROM_MYSQL=1 uvicorn agent.api:app # 启动时自动 materialize
 
 建议接在每日 16:05 的任务后面；重复运行只会补未缓存的问题（`--force` 可强制重算）。
 
-运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈可以在 `/static/admin.html` 查看：
+运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈可以在 `/static/admin.html` 查看，并可下载最近 30 天差评 Markdown（评测候选）：
 
 ```bash
 curl -X POST http://127.0.0.1:8012/admin/codes \
@@ -348,8 +349,8 @@ PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版�
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-113 题金标里 103 题当前可评（确定性工具，275 数字 + 109 状态断言全部通过），10 题（拒答/RAG）
-由单 Agent 评测；另加 10 条多轮题，共 123 题（date-02 跳过，实跑 122）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
+115 题金标里 105 题当前可评（确定性工具，275 数字 + 111 状态断言全部通过），10 题（拒答/RAG）
+由单 Agent 评测；另加 10 条多轮题，共 125 题（date-02 跳过，实跑 124）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
 2026-12-27 多轮子集单独跑 **10/10**（工具完全匹配 90%、P95 3.66s）；扩题前全量基线为 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
 top_n=20；补题面与参数后单题复测通过，按修正口径 114/114）、工具完全匹配 93.8%、覆盖 99.0%、P95 6.86s；
 资讯题 2/2、RAG 题 4/4；资讯题参数与引用支持各 4/4（`eval/run_agent.py --category rag`）。

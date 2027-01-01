@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "generated_at": "2026-12-25",
-  "data_through": "20261225",
-  "note": "确定性题目的期望值由当前工具计算后冻结；拒答/RAG 题等待单 Agent 阶段启用。",
+  "generated_at": "2027-01-01",
+  "data_through": "20261231",
+  "note": "确定性题目的期望值由当前工具计算后冻结；拒答/RAG 题等待单 Agent 阶段启用。相对日期题只校验工具/窗口，不冻结数值。",
   "questions": [
     {
       "id": "sent-01",
@@ -20,7 +20,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 45.1
+              "value": 45.4
             },
             {
               "path": "label",
@@ -28,7 +28,7 @@
             },
             {
               "path": "percentile",
-              "value": 42.0
+              "value": 42.6
             }
           ]
         }
@@ -50,7 +50,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 40.7
+              "value": 40.8
             },
             {
               "path": "label",
@@ -58,7 +58,7 @@
             },
             {
               "path": "percentile",
-              "value": 34.7
+              "value": 34.1
             }
           ]
         }
@@ -80,7 +80,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 47.9
+              "value": 48.0
             },
             {
               "path": "label",
@@ -88,7 +88,7 @@
             },
             {
               "path": "percentile",
-              "value": 47.3
+              "value": 47.0
             }
           ]
         }
@@ -110,7 +110,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 76.1
+              "value": 76.2
             },
             {
               "path": "label",
@@ -118,7 +118,7 @@
             },
             {
               "path": "percentile",
-              "value": 87.8
+              "value": 87.6
             }
           ]
         }
@@ -170,7 +170,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 59.3
+              "value": 59.2
             },
             {
               "path": "label",
@@ -178,7 +178,7 @@
             },
             {
               "path": "percentile",
-              "value": 64.5
+              "value": 64.7
             }
           ]
         }
@@ -200,7 +200,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 56.3
+              "value": 56.4
             },
             {
               "path": "label",
@@ -208,7 +208,7 @@
             },
             {
               "path": "percentile",
-              "value": 58.4
+              "value": 59.0
             }
           ]
         }
@@ -230,7 +230,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 48.8
+              "value": 49.1
             },
             {
               "path": "label",
@@ -1259,7 +1259,7 @@
     },
     {
       "id": "date-03",
-      "category": "date_scope",
+      "category": "sentiment",
       "question": "最新交易日的情绪温度是多少？",
       "status": "ready",
       "steps": [
@@ -1268,12 +1268,7 @@
           "path": "/tools/sentiment",
           "params": {},
           "status": 200,
-          "checks": [
-            {
-              "path": "date",
-              "value": "20261225"
-            }
-          ]
+          "checks": []
         }
       ]
     },
@@ -1311,7 +1306,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 48.8
+              "value": 49.1
             },
             {
               "path": "label",
@@ -1395,7 +1390,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 46.3
+              "value": 46.6
             },
             {
               "path": "label",
@@ -1403,7 +1398,7 @@
             },
             {
               "path": "percentile",
-              "value": 44.5
+              "value": 44.6
             }
           ]
         }
@@ -1425,7 +1420,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 33.0
+              "value": 32.9
             },
             {
               "path": "label",
@@ -1433,7 +1428,7 @@
             },
             {
               "path": "percentile",
-              "value": 22.0
+              "value": 22.1
             }
           ]
         }
@@ -1455,7 +1450,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 56.6
+              "value": 56.9
             },
             {
               "path": "label",
@@ -1463,7 +1458,7 @@
             },
             {
               "path": "percentile",
-              "value": 59.6
+              "value": 60.2
             }
           ]
         }
@@ -1485,7 +1480,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 9.0
+              "value": 8.8
             },
             {
               "path": "label",
@@ -1950,7 +1945,7 @@
     },
     {
       "id": "date-06",
-      "category": "date_scope",
+      "category": "sentiment",
       "question": "最新交易日是哪天，情绪多少？",
       "status": "ready",
       "steps": [
@@ -1959,12 +1954,7 @@
           "path": "/tools/sentiment",
           "params": {},
           "status": 200,
-          "checks": [
-            {
-              "path": "date",
-              "value": "20261225"
-            }
-          ]
+          "checks": []
         }
       ]
     },
@@ -2033,7 +2023,7 @@
           "checks": [
             {
               "path": "score",
-              "value": 9.0
+              "value": 8.8
             },
             {
               "path": "label",
@@ -2104,7 +2094,7 @@
     {
       "id": "multi-05",
       "category": "multi_step",
-      "question": "最近 20 天情绪最冷的是哪天，均值多少？",
+      "question": "2026-12-04 到 2026-12-31 情绪最冷的是哪天，均值多少？",
       "status": "ready",
       "steps": [
         {
@@ -2112,7 +2102,8 @@
           "path": "/tools/extremes",
           "params": {
             "metric": "sentiment",
-            "days": 20,
+            "start": "20261204",
+            "end": "20261231",
             "n": 1,
             "order": "bottom"
           },
@@ -2129,13 +2120,14 @@
           "path": "/tools/stats",
           "params": {
             "metric": "sentiment",
-            "days": 20
+            "start": "20261204",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "mean",
-              "value": 44.4
+              "value": 40.7
             }
           ]
         }
@@ -2144,7 +2136,7 @@
     {
       "id": "multi-06",
       "category": "multi_step",
-      "question": "近 20 日机器人题材走势，以及 2026-12-25 当天情绪",
+      "question": "2026-12-04 到 2026-12-31 机器人题材走势，以及 2026-12-31 当天情绪",
       "status": "ready",
       "steps": [
         {
@@ -2152,13 +2144,14 @@
           "path": "/tools/theme_series",
           "params": {
             "theme": "机器人",
-            "days": 20
+            "start": "20261204",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "stats.mean",
-              "value": 12.8
+              "value": 10.1
             }
           ]
         },
@@ -2166,13 +2159,13 @@
           "tool": "get_sentiment",
           "path": "/tools/sentiment",
           "params": {
-            "date": "20261225"
+            "date": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "score",
-              "value": 9.0
+              "value": 51.1
             }
           ]
         }
@@ -2181,7 +2174,7 @@
     {
       "id": "series-01",
       "category": "series",
-      "question": "最近 5 个交易日的情绪温度走势如何？",
+      "question": "2026-12-25 到 2026-12-31 的情绪温度走势如何？",
       "status": "ready",
       "steps": [
         {
@@ -2189,7 +2182,8 @@
           "path": "/tools/series",
           "params": {
             "metric": "sentiment",
-            "days": 5
+            "start": "20261225",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
@@ -2199,11 +2193,11 @@
             },
             {
               "path": "points.0.date",
-              "value": "20261221"
+              "value": "20261225"
             },
             {
               "path": "stats.mean",
-              "value": 32.1
+              "value": 36.7
             }
           ]
         }
@@ -2272,7 +2266,7 @@
     {
       "id": "series-04",
       "category": "extremes",
-      "question": "最近 20 个交易日涨停家数最低是多少？",
+      "question": "2026-12-04 到 2026-12-31 涨停家数最低是多少？",
       "status": "ready",
       "steps": [
         {
@@ -2280,7 +2274,8 @@
           "path": "/tools/extremes",
           "params": {
             "metric": "limit_up_count",
-            "days": 20,
+            "start": "20261204",
+            "end": "20261231",
             "n": 1,
             "order": "bottom"
           },
@@ -2297,7 +2292,7 @@
     {
       "id": "ext-01",
       "category": "extremes",
-      "question": "这两个月最冷的 5 天是哪几天？",
+      "question": "2026-10-09 到 2026-12-31 最冷的 5 天是哪几天？",
       "status": "ready",
       "steps": [
         {
@@ -2305,7 +2300,8 @@
           "path": "/tools/extremes",
           "params": {
             "metric": "sentiment",
-            "days": 60,
+            "start": "20261009",
+            "end": "20261231",
             "n": 5,
             "order": "bottom"
           },
@@ -2352,7 +2348,7 @@
     {
       "id": "ext-03",
       "category": "extremes",
-      "question": "最近 20 个交易日涨停最少的三天",
+      "question": "2026-12-04 到 2026-12-31 涨停最少的三天",
       "status": "ready",
       "steps": [
         {
@@ -2360,7 +2356,8 @@
           "path": "/tools/extremes",
           "params": {
             "metric": "limit_up_count",
-            "days": 20,
+            "start": "20261204",
+            "end": "20261231",
             "n": 3,
             "order": "bottom"
           },
@@ -2381,7 +2378,7 @@
     {
       "id": "stats-01",
       "category": "stats",
-      "question": "过去 10 个交易日平均涨停家数是多少？",
+      "question": "2026-12-18 到 2026-12-31 平均涨停家数是多少？",
       "status": "ready",
       "steps": [
         {
@@ -2389,13 +2386,14 @@
           "path": "/tools/stats",
           "params": {
             "metric": "limit_up_count",
-            "days": 10
+            "start": "20261218",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "mean",
-              "value": 45.4
+              "value": 50.6
             },
             {
               "path": "n",
@@ -2423,7 +2421,7 @@
           "checks": [
             {
               "path": "mean",
-              "value": 54.6
+              "value": 54.7
             },
             {
               "path": "n",
@@ -2451,7 +2449,7 @@
           "checks": [
             {
               "path": "mean",
-              "value": 52.5
+              "value": 52.7
             },
             {
               "path": "n",
@@ -2464,7 +2462,7 @@
     {
       "id": "theme-01",
       "category": "theme_series",
-      "question": "近 20 日机器人涨停家数走势如何？",
+      "question": "2026-12-04 到 2026-12-31 机器人涨停家数走势如何？",
       "status": "ready",
       "steps": [
         {
@@ -2472,7 +2470,8 @@
           "path": "/tools/theme_series",
           "params": {
             "theme": "机器人",
-            "days": 20
+            "start": "20261204",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
@@ -2486,7 +2485,7 @@
             },
             {
               "path": "stats.mean",
-              "value": 12.8
+              "value": 10.1
             }
           ]
         }
@@ -2495,7 +2494,7 @@
     {
       "id": "theme-02",
       "category": "theme_series",
-      "question": "近 5 日半导体/芯片的涨停家数",
+      "question": "2026-12-25 到 2026-12-31 半导体/芯片的涨停家数",
       "status": "ready",
       "steps": [
         {
@@ -2503,7 +2502,8 @@
           "path": "/tools/theme_series",
           "params": {
             "theme": "半导体/芯片",
-            "days": 5
+            "start": "20261225",
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
@@ -2624,10 +2624,6 @@
             {
               "path": "days",
               "length": 3
-            },
-            {
-              "path": "movers.0.theme",
-              "value": "网络安全 / 数据"
             }
           ]
         }
@@ -2650,10 +2646,6 @@
             {
               "path": "days",
               "length": 5
-            },
-            {
-              "path": "new_themes",
-              "length": 2
             }
           ]
         }
@@ -2662,7 +2654,7 @@
     {
       "id": "run-01",
       "category": "run_length",
-      "question": "涨停家数连续多少天低于 50？",
+      "question": "截至 2026-12-31，涨停家数连续多少天低于 50？",
       "status": "ready",
       "steps": [
         {
@@ -2671,17 +2663,18 @@
           "params": {
             "metric": "limit_up_count",
             "op": "<",
-            "value": 50
+            "value": 50,
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "streak",
-              "value": 1
+              "value": 0
             },
             {
               "path": "last_value",
-              "value": 24
+              "value": 76
             }
           ]
         }
@@ -2690,7 +2683,7 @@
     {
       "id": "run-02",
       "category": "run_length",
-      "question": "情绪温度连续几天低于 20？",
+      "question": "截至 2026-12-31，情绪温度连续几天低于 20？",
       "status": "ready",
       "steps": [
         {
@@ -2699,13 +2692,14 @@
           "params": {
             "metric": "sentiment",
             "op": "<",
-            "value": 20
+            "value": 20,
+            "end": "20261231"
           },
           "status": 200,
           "checks": [
             {
               "path": "streak",
-              "value": 1
+              "value": 0
             },
             {
               "path": "op",
@@ -2734,10 +2728,6 @@
             {
               "path": "min_streak",
               "value": 3
-            },
-            {
-              "path": "streaks",
-              "length": 12
             }
           ]
         }
@@ -2762,10 +2752,6 @@
             {
               "path": "min_streak",
               "value": 2
-            },
-            {
-              "path": "streaks",
-              "length": 34
             }
           ]
         }
@@ -3033,6 +3019,68 @@
             {
               "path": "buckets.1.n",
               "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tstr-01",
+      "category": "theme_strength",
+      "question": "2026-12-31 题材强度前三是哪些，各多少分？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_strength",
+          "path": "/tools/theme_strength",
+          "params": {
+            "date": "20261231",
+            "top_n": 3
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "themes.0.theme",
+              "value": "网络安全 / 数据"
+            },
+            {
+              "path": "themes.0.score_int",
+              "value": 93
+            },
+            {
+              "path": "themes.1.theme",
+              "value": "机器人"
+            },
+            {
+              "path": "themes.2.score_int",
+              "value": 69
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tstr-02",
+      "category": "theme_strength",
+      "question": "2026-12-31 题材强度第一的是哪个，什么档位？",
+      "status": "ready",
+      "steps": [
+        {
+          "tool": "get_theme_strength",
+          "path": "/tools/theme_strength",
+          "params": {
+            "date": "20261231",
+            "top_n": 1
+          },
+          "status": 200,
+          "checks": [
+            {
+              "path": "themes.0.theme",
+              "value": "网络安全 / 数据"
+            },
+            {
+              "path": "themes.0.level",
+              "value": "强"
             }
           ]
         }

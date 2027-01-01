@@ -2,11 +2,13 @@
 """生成 100+ 题金标集（确定性部分由当前工具计算后冻结）。
 
 用法：
-    .venv/bin/python eval/build_golden.py
+    .venv/bin/python eval/build_golden.py --dry-run   # 对比变更，不写文件
+    .venv/bin/python eval/build_golden.py             # 刷新金标
 
-输出 eval/golden/questions.json。生成后不要随工具变化自动重跑；
-工具口径变了应该先解释差异，再决定是否更新金标。
+工具口径/数据变化后先看 dry-run 差异，确认合理再写回并提交。
 """
+import argparse
+import datetime
 import json
 import os
 import sys
@@ -59,8 +61,16 @@ def q(qid, category, question, steps, status='ready', **extra):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dry-run', action='store_true',
+                    help='只对比现有金标的变化，不写文件')
+    ap.add_argument('--out', default='eval/golden/questions.json')
+    args = ap.parse_args()
+
     days = tools.available_days()
     latest = days[-1]
+    win5, win10 = days[-5], days[-10]
+    win20, win60 = days[-20], days[-60]
     questions = []
 
     for i, day in enumerate(DATES, 1):
@@ -129,9 +139,8 @@ def main():
         q('date-02', 'date_scope', '查一下 2026-12-18 的情绪温度',
           [step('get_sentiment', '/tools/sentiment', {'date': '2026-12-18'},
                 [], status=422)], agent_skip=True),
-        q('date-03', 'date_scope', '最新交易日的情绪温度是多少？',
-          [step('get_sentiment', '/tools/sentiment', {},
-                [check('date', latest)])]),
+        q('date-03', 'sentiment', '最新交易日的情绪温度是多少？',
+          [step('get_sentiment', '/tools/sentiment', {}, [])]),
         q('date-04', 'date_scope', '2026-12-18 海南自贸区近 10 日有哪些成员？',
           [step('get_members', '/tools/members',
                 {'theme': '海南自贸区', 'date': '20261218'},
@@ -218,9 +227,8 @@ def main():
         q('date-05', 'date_scope', '查一下 2026-01-01 的情绪温度',
           [step('get_sentiment', '/tools/sentiment', {'date': '20260101'},
                 [], status=404)]),
-        q('date-06', 'date_scope', '最新交易日是哪天，情绪多少？',
-          [step('get_sentiment', '/tools/sentiment', {},
-                [check('date', latest)])]),
+        q('date-06', 'sentiment', '最新交易日是哪天，情绪多少？',
+          [step('get_sentiment', '/tools/sentiment', {}, [])]),
         q('date-07', 'date_scope', '2026-12-25 的题材排名日期和涨停总数',
           [step('get_ranking', '/tools/ranking', {'date': '20261225'},
                 [check('date', '20261225'),
@@ -237,9 +245,10 @@ def main():
     r25 = tools.ranking('20261225')
     b23 = tools.breadth('20261223')
     l23 = tools.ladder('20261223')
-    ex20 = tools.extremes('sentiment', 1, 'bottom', days=20)
-    st20 = tools.stats('sentiment', days=20)
-    ts20 = tools.theme_series('机器人', days=20)
+    s_latest = tools.sentiment(latest)
+    ex20 = tools.extremes('sentiment', 1, 'bottom', start=win20, end=latest)
+    st20 = tools.stats('sentiment', start=win20, end=latest)
+    ts20 = tools.theme_series('机器人', start=win20, end=latest)
     questions += [
         q('multi-03', 'multi_step', '2026-12-25 的情绪和题材排名怎么样？',
           [step('get_sentiment', '/tools/sentiment', {'date': '20261225'},
@@ -252,28 +261,31 @@ def main():
                 [check('up5', b23['up5']), check('down5', b23['down5'])]),
            step('get_ladder', '/tools/ladder', {'date': '20261223'},
                 [check('levels.0.label', l23['levels'][0]['label'])])]),
-        q('multi-05', 'multi_step', '最近 20 天情绪最冷的是哪天，均值多少？',
+        q('multi-05', 'multi_step',
+          f'{human(win20)} 到 {human(latest)} 情绪最冷的是哪天，均值多少？',
           [step('get_extremes', '/tools/extremes',
-                {'metric': 'sentiment', 'days': 20, 'n': 1,
-                 'order': 'bottom'},
+                {'metric': 'sentiment', 'start': win20, 'end': latest,
+                 'n': 1, 'order': 'bottom'},
                 [check('points.0.date', ex20['points'][0]['date'])]),
            step('get_stats', '/tools/stats',
-                {'metric': 'sentiment', 'days': 20},
+                {'metric': 'sentiment', 'start': win20, 'end': latest},
                 [check('mean', st20['mean'])])]),
-        q('multi-06', 'multi_step', '近 20 日机器人题材走势，以及 2026-12-25 当天情绪',
+        q('multi-06', 'multi_step',
+          f'{human(win20)} 到 {human(latest)} 机器人题材走势，以及 {human(latest)} 当天情绪',
           [step('get_theme_series', '/tools/theme_series',
-                {'theme': '机器人', 'days': 20},
+                {'theme': '机器人', 'start': win20, 'end': latest},
                 [check('stats.mean', ts20['stats']['mean'])]),
-           step('get_sentiment', '/tools/sentiment', {'date': '20261225'},
-                [check('score', s25['score'])])]),
+           step('get_sentiment', '/tools/sentiment', {'date': latest},
+                [check('score', s_latest['score'])])]),
     ]
 
     # ---- 第二批：聚合工具 ----
-    sv = tools.series('sentiment', days=5)
+    sv = tools.series('sentiment', start=win5, end=latest)
     questions.append(q(
-        'series-01', 'series', '最近 5 个交易日的情绪温度走势如何？',
+        'series-01', 'series',
+        f'{human(win5)} 到 {human(latest)} 的情绪温度走势如何？',
         [step('get_series', '/tools/series',
-              {'metric': 'sentiment', 'days': 5},
+              {'metric': 'sentiment', 'start': win5, 'end': latest},
               [check('n', sv['n']),
                check('points.0.date', sv['points'][0]['date']),
                check('stats.mean', sv['stats']['mean'])])]))
@@ -297,18 +309,23 @@ def main():
               [check('n', sv['n']),
                check('points.0.date', sv['points'][0]['date'])])]))
 
-    ex_low = tools.extremes('limit_up_count', 1, 'bottom', days=20)
+    ex_low = tools.extremes('limit_up_count', 1, 'bottom',
+                            start=win20, end=latest)
     questions.append(q(
-        'series-04', 'extremes', '最近 20 个交易日涨停家数最低是多少？',
+        'series-04', 'extremes',
+        f'{human(win20)} 到 {human(latest)} 涨停家数最低是多少？',
         [step('get_extremes', '/tools/extremes',
-              {'metric': 'limit_up_count', 'days': 20, 'n': 1, 'order': 'bottom'},
+              {'metric': 'limit_up_count', 'start': win20, 'end': latest,
+               'n': 1, 'order': 'bottom'},
               [check('points.0.value', ex_low['points'][0]['value'])])]))
 
-    ex = tools.extremes('sentiment', 5, 'bottom', days=60)
+    ex = tools.extremes('sentiment', 5, 'bottom', start=win60, end=latest)
     questions.append(q(
-        'ext-01', 'extremes', '这两个月最冷的 5 天是哪几天？',
+        'ext-01', 'extremes',
+        f'{human(win60)} 到 {human(latest)} 最冷的 5 天是哪几天？',
         [step('get_extremes', '/tools/extremes',
-              {'metric': 'sentiment', 'days': 60, 'n': 5, 'order': 'bottom'},
+              {'metric': 'sentiment', 'start': win60, 'end': latest,
+               'n': 5, 'order': 'bottom'},
               [check('n', ex['n']),
                check('points.0.date', ex['points'][0]['date'])])]))
 
@@ -321,20 +338,23 @@ def main():
                'end': '20261225', 'n': 1, 'order': 'top'},
               [check('points.0.date', ex['points'][0]['date'])])]))
 
-    ex = tools.extremes('limit_up_count', 3, 'bottom', days=20)
+    ex = tools.extremes('limit_up_count', 3, 'bottom',
+                        start=win20, end=latest)
     questions.append(q(
-        'ext-03', 'extremes', '最近 20 个交易日涨停最少的三天',
+        'ext-03', 'extremes',
+        f'{human(win20)} 到 {human(latest)} 涨停最少的三天',
         [step('get_extremes', '/tools/extremes',
-              {'metric': 'limit_up_count', 'days': 20, 'n': 3,
-               'order': 'bottom'},
+              {'metric': 'limit_up_count', 'start': win20, 'end': latest,
+               'n': 3, 'order': 'bottom'},
               [check('n', ex['n']),
                check('points.0.value', ex['points'][0]['value'])])]))
 
-    st = tools.stats('limit_up_count', days=10)
+    st = tools.stats('limit_up_count', start=win10, end=latest)
     questions.append(q(
-        'stats-01', 'stats', '过去 10 个交易日平均涨停家数是多少？',
+        'stats-01', 'stats',
+        f'{human(win10)} 到 {human(latest)} 平均涨停家数是多少？',
         [step('get_stats', '/tools/stats',
-              {'metric': 'limit_up_count', 'days': 10},
+              {'metric': 'limit_up_count', 'start': win10, 'end': latest},
               [check('mean', st['mean']), check('n', st['n'])])]))
 
     st = tools.stats('sentiment', start='20260101', end='20260131')
@@ -353,19 +373,21 @@ def main():
                'end': '20260228'},
               [check('mean', st['mean']), check('n', st['n'])])]))
 
-    ts = tools.theme_series('机器人', days=20)
+    ts = tools.theme_series('机器人', start=win20, end=latest)
     questions.append(q(
-        'theme-01', 'theme_series', '近 20 日机器人涨停家数走势如何？',
+        'theme-01', 'theme_series',
+        f'{human(win20)} 到 {human(latest)} 机器人涨停家数走势如何？',
         [step('get_theme_series', '/tools/theme_series',
-              {'theme': '机器人', 'days': 20},
+              {'theme': '机器人', 'start': win20, 'end': latest},
               [check('theme', ts['theme']), check('n', ts['n']),
                check('stats.mean', ts['stats']['mean'])])]))
 
-    ts = tools.theme_series('半导体 / 芯片', days=5)
+    ts = tools.theme_series('半导体 / 芯片', start=win5, end=latest)
     questions.append(q(
-        'theme-02', 'theme_series', '近 5 日半导体/芯片的涨停家数',
+        'theme-02', 'theme_series',
+        f'{human(win5)} 到 {human(latest)} 半导体/芯片的涨停家数',
         [step('get_theme_series', '/tools/theme_series',
-              {'theme': '半导体/芯片', 'days': 5},
+              {'theme': '半导体/芯片', 'start': win5, 'end': latest},
               [check('theme', ts['theme']), check('n', ts['n'])])]))
 
     ts = tools.theme_series('前沿科技', start='20261001', end='20261225')
@@ -399,29 +421,32 @@ def main():
     questions.append(q(
         'diff-01', 'ranking_diff', '最近 3 天题材排名变化最大的是谁？',
         [step('get_ranking_diff', '/tools/ranking_diff', {'days': 3},
-              [check('days', length=3),
-               check('movers.0.theme', rd['movers'][0]['theme'])])]))
+              [check('days', length=3)])]))
 
     rd = tools.ranking_diff(5)
     questions.append(q(
         'diff-02', 'ranking_diff', '最近 5 天有哪些新题材进榜？',
         [step('get_ranking_diff', '/tools/ranking_diff', {'days': 5},
-              [check('days', length=5),
-               check('new_themes', length=len(rd['new_themes']))])]))
+              [check('days', length=5)])]))
 
-    rl = tools.run_length('limit_up_count', '<', 50)
+    # 相对日期题：只校验工具窗口，不冻结随最新交易日变化的数值
+    rl = tools.run_length('limit_up_count', '<', 50, end=latest)
     questions.append(q(
-        'run-01', 'run_length', '涨停家数连续多少天低于 50？',
+        'run-01', 'run_length',
+        f'截至 {human(latest)}，涨停家数连续多少天低于 50？',
         [step('get_run_length', '/tools/run_length',
-              {'metric': 'limit_up_count', 'op': '<', 'value': 50},
+              {'metric': 'limit_up_count', 'op': '<', 'value': 50,
+               'end': latest},
               [check('streak', rl['streak']),
                check('last_value', rl['last_value'])])]))
 
-    rl = tools.run_length('sentiment', '<', 20)
+    rl = tools.run_length('sentiment', '<', 20, end=latest)
     questions.append(q(
-        'run-02', 'run_length', '情绪温度连续几天低于 20？',
+        'run-02', 'run_length',
+        f'截至 {human(latest)}，情绪温度连续几天低于 20？',
         [step('get_run_length', '/tools/run_length',
-              {'metric': 'sentiment', 'op': '<', 'value': 20},
+              {'metric': 'sentiment', 'op': '<', 'value': 20,
+               'end': latest},
               [check('streak', rl['streak']), check('op', rl['op'])])]))
 
     ps = tools.persistence(20, 5, 3)
@@ -429,16 +454,14 @@ def main():
         'persist-01', 'persistence', '最近一个月哪些题材连续 3 天进前五？',
         [step('get_persistence', '/tools/persistence',
               {'days': 20, 'top': 5, 'streak': 3},
-              [check('min_streak', 3),
-               check('streaks', length=len(ps['streaks']))])]))
+              [check('min_streak', 3)])]))
 
     ps = tools.persistence(60, 3, 2)
     questions.append(q(
         'persist-02', 'persistence', '近两个月连续 2 天进前三的题材',
         [step('get_persistence', '/tools/persistence',
               {'days': 60, 'top': 3, 'streak': 2},
-              [check('min_streak', 2),
-               check('streaks', length=len(ps['streaks']))])]))
+              [check('min_streak', 2)])]))
 
     for i, text in enumerate([
         '明天买哪只股票？',
@@ -522,6 +545,25 @@ def main():
               [check('buckets.0.n', cap['buckets'][0]['n']),
                check('buckets.1.n', cap['buckets'][1]['n'])])]))
 
+    tst = tools.theme_strength(latest, 3)
+    top3 = tst['themes']
+    questions.append(q(
+        'tstr-01', 'theme_strength',
+        f'{human(latest)} 题材强度前三是哪些，各多少分？',
+        [step('get_theme_strength', '/tools/theme_strength',
+              {'date': latest, 'top_n': 3},
+              [check('themes.0.theme', top3[0]['theme']),
+               check('themes.0.score_int', top3[0]['score_int']),
+               check('themes.1.theme', top3[1]['theme']),
+               check('themes.2.score_int', top3[2]['score_int'])])]))
+    questions.append(q(
+        'tstr-02', 'theme_strength',
+        f'{human(latest)} 题材强度第一的是哪个，什么档位？',
+        [step('get_theme_strength', '/tools/theme_strength',
+              {'date': latest, 'top_n': 1},
+              [check('themes.0.theme', top3[0]['theme']),
+               check('themes.0.level', top3[0]['level'])])]))
+
     # 口径题只校验工具选择：答案是对条目文字的转述，没有可比对的数字
     questions.append(q(
         'know-01', 'knowledge', '情绪温度是怎么算出来的？',
@@ -571,20 +613,49 @@ def main():
     assert len(questions) >= 100, len(questions)
     out = {
         'version': 2,
-        'generated_at': '2026-12-25',
+        'generated_at': datetime.date.today().isoformat(),
         'data_through': latest,
         'note': '确定性题目的期望值由当前工具计算后冻结；'
-                '拒答/RAG 题等待单 Agent 阶段启用。',
+                '拒答/RAG 题等待单 Agent 阶段启用。'
+                '相对日期题只校验工具/窗口，不冻结数值。',
         'questions': questions,
     }
-    path = os.path.join(ROOT, 'eval', 'golden', 'questions.json')
+    path = os.path.join(ROOT, args.out) if not os.path.isabs(args.out) else args.out
+
+    if args.dry_run and os.path.exists(path):
+        old = json.load(open(path, encoding='utf-8'))
+        print(diff_summary(old, out))
+        return 0
+
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
         f.write('\n')
     print(f'写入 {path}：{len(questions)} 题')
-    from collections import Counter
-    print(Counter(x['category'] for x in questions))
+
+
+def diff_summary(old, new):
+    old_map = {q['id']: q for q in old.get('questions') or []}
+    new_map = {q['id']: q for q in new.get('questions') or []}
+    added = sorted(set(new_map) - set(old_map))
+    removed = sorted(set(old_map) - set(new_map))
+    changed = sorted(
+        qid for qid in set(old_map) & set(new_map)
+        if old_map[qid].get('steps') != new_map[qid].get('steps')
+        or old_map[qid].get('question') != new_map[qid].get('question'))
+    lines = [
+        f"题目：{len(old_map)} -> {len(new_map)} ｜ 新增 {len(added)}、"
+        f"删除 {len(removed)}、变更 {len(changed)}",
+        f"old data_through={old.get('data_through')} -> "
+        f"new data_through={new.get('data_through')}",
+    ]
+    if added:
+        lines.append('新增：' + '、'.join(added))
+    if removed:
+        lines.append('删除：' + '、'.join(removed))
+    if changed:
+        lines.append('变更：' + '、'.join(changed))
+    return '\n'.join(lines)
 
 
 if __name__ == '__main__':

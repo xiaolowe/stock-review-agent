@@ -24,6 +24,9 @@ jobs:
       - name: Compile check
         run: python -m compileall -q agent eval tests
 
+      - name: Docs consistency
+        run: python eval/check_docs.py
+
       - name: Unit tests
         run: python -m pytest -q
 

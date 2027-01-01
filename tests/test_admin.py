@@ -65,3 +65,14 @@ def test_admin_feedback_ui_page():
     assert '/admin/feedback' in html
     assert 'X-Admin-Token' in html
     assert 'feedbackRows' in html
+
+
+def test_admin_feedback_export(admin):
+    accounts.feedback_put('t1', '20261231 机器人怎么样？', '回答',
+                          -1, '答非所问', 'web', '20270101')
+    r = client.get('/admin/feedback/export', headers=ADMIN)
+    assert r.status_code == 200
+    assert r.headers['content-type'].startswith('text/markdown')
+    assert 'attachment' in r.headers['content-disposition']
+    assert '20261231 机器人怎么样？' in r.text
+    assert '答非所问' in r.text

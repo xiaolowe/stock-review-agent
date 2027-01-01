@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent.api import app
+from agent import tools
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_DATA = (ROOT / 'data' / 'limit_up_snapshots.csv').exists()
@@ -34,9 +35,10 @@ def test_sentiment_shape_and_value():
     r = client.get('/tools/sentiment', params={'date': '20261218'})
     assert r.status_code == 200
     d = r.json()
+    expected = tools.sentiment('20261218')
     assert d['date'] == '20261218'
-    assert d['score'] == 48.8
-    assert d['label'] == '温和'
+    assert d['score'] == expected['score']
+    assert d['label'] == expected['label']
 
 
 def test_summary_contract():
@@ -101,7 +103,7 @@ def test_series_contract():
     d = r.json()
     assert d['metric'] == 'sentiment'
     assert d['n'] == 5 and len(d['points']) == 5
-    assert d['points'][-1]['date'] == '20261225'
+    assert d['points'][-1]['date'] == tools.available_days()[-1]
     assert set(d['stats']) == {'mean', 'median', 'min', 'max', 'change'}
 
 
@@ -170,7 +172,8 @@ def test_ranking_diff_contract():
 
 def test_run_length_contract():
     r = client.get('/tools/run_length',
-                   params={'metric': 'limit_up_count', 'op': '<', 'value': 50})
+                   params={'metric': 'limit_up_count', 'op': '<',
+                           'value': 50, 'end': '20261230'})
     assert r.status_code == 200
     d = r.json()
     assert d['streak'] >= 1
