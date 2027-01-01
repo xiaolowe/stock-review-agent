@@ -11,6 +11,9 @@
   const historyMask = document.getElementById('historyMask');
   const historyList = document.getElementById('historyList');
   const historyClose = document.getElementById('historyClose');
+  const featuresBtn = document.getElementById('featuresBtn');
+  const featureMask = document.getElementById('featureMask');
+  const featureClose = document.getElementById('featureClose');
   const reportBtn = document.getElementById('reportBtn');
   const latestDay = document.getElementById('latestDay');
   const reportCard = document.getElementById('reportCard');
@@ -102,6 +105,14 @@
 
   function closeHistory() {
     historyMask.hidden = true;
+  }
+
+  function openFeatures() {
+    featureMask.hidden = false;
+  }
+
+  function closeFeatures() {
+    featureMask.hidden = true;
   }
 
   async function openConversation(id) {
@@ -747,6 +758,18 @@
   historyClose.addEventListener('click', closeHistory);
   historyMask.addEventListener('click', (e) => {
     if (e.target === historyMask) closeHistory();
+  });
+
+  featuresBtn.addEventListener('click', openFeatures);
+  featureClose.addEventListener('click', closeFeatures);
+  featureMask.addEventListener('click', (e) => {
+    if (e.target === featureMask) closeFeatures();
+  });
+  document.querySelectorAll('[data-feature-q]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeFeatures();
+      send(btn.dataset.featureQ || '');
+    });
   });
 
   clearBtn.addEventListener('click', () => {

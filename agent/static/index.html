@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>A股复盘助手</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
   <div class="app">
@@ -18,6 +18,7 @@
       </div>
       <span class="day-badge" id="latestDay">数据加载中…</span>
       <div class="top-actions">
+        <button class="ghost" id="featuresBtn" type="button">功能说明</button>
         <button class="ghost" id="reportBtn" type="button">今日复盘</button>
         <button class="ghost" id="historyBtn" type="button">历史</button>
         <button class="ghost" id="clearBtn" type="button">清空对话</button>
@@ -62,6 +63,67 @@
       <div class="history-list" id="historyList"></div>
     </div>
   </div>
-  <script src="/static/app.js?v=3"></script>
+  <div class="feature-mask" id="featureMask" hidden>
+    <div class="feature-panel">
+      <div class="feature-head">
+        <div>
+          <span class="feature-kicker">使用说明</span>
+          <h2>这个 Agent 能做什么</h2>
+        </div>
+        <button class="ghost" id="featureClose" type="button">关闭</button>
+      </div>
+      <p class="feature-lead">
+        用收盘后的涨停、情绪、资金、资讯和公告数据做 A 股题材复盘。
+        你问一句话，Agent 自己选工具、查数据，再按数据回答并尽量给出原文链接。
+      </p>
+      <div class="feature-grid">
+        <section class="feature-card">
+          <h3>每日复盘</h3>
+          <ul>
+            <li>今天情绪温度多少、处于什么档位</li>
+            <li>涨停家数、连板天梯、题材排名</li>
+            <li>一周复盘、大盘整体表现</li>
+          </ul>
+        </section>
+        <section class="feature-card">
+          <h3>题材分析</h3>
+          <ul>
+            <li>题材档案：今日排名、区间走势、成员、资金</li>
+            <li>题材强度评分、两个题材横向对比</li>
+            <li>排名变化、连续在榜、历史同条件统计</li>
+          </ul>
+        </section>
+        <section class="feature-card">
+          <h3>个股与盘面</h3>
+          <ul>
+            <li>个股涨停档案、次日表现、封板/炸板</li>
+            <li>竞价、资金流、市值结构</li>
+            <li>按板数、封单、题材筛选个股</li>
+          </ul>
+        </section>
+        <section class="feature-card">
+          <h3>消息与原文</h3>
+          <ul>
+            <li>题材资讯、A 股/大盘消息</li>
+            <li>公告/研报标题、正文片段和原文链接</li>
+            <li>指标口径与数据范围查询</li>
+          </ul>
+        </section>
+      </div>
+      <div class="feature-examples">
+        <span>试着问：</span>
+        <button class="chip" type="button" data-feature-q="今天情绪怎么样？">今天情绪怎么样？</button>
+        <button class="chip" type="button" data-feature-q="机器人题材最近怎么样？">机器人题材最近怎么样？</button>
+        <button class="chip" type="button" data-feature-q="机器人最近有什么消息？">机器人最近有什么消息？</button>
+        <button class="chip" type="button" data-feature-q="广东鸿图最近有什么公告？">广东鸿图最近有什么公告？</button>
+        <button class="chip" type="button" data-feature-q="这周复盘一下">这周复盘一下</button>
+      </div>
+      <p class="feature-note">
+        边界：只读收盘数据，不预测涨跌、不推荐股票、不接交易；资讯/公告只覆盖缓存过的股票和窗口，
+        没查到会直说；研报评级是第三方观点，不构成投资建议。
+      </p>
+    </div>
+  </div>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

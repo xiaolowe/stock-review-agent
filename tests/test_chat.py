@@ -222,6 +222,19 @@ def test_history_drawer_wired():
     assert '.history-mask[hidden]' in css
 
 
+def test_feature_guide_wired():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / 'agent' / 'static'
+    html = (root / 'index.html').read_text(encoding='utf-8')
+    js = (root / 'app.js').read_text(encoding='utf-8')
+    css = (root / 'style.css').read_text(encoding='utf-8')
+    assert 'featuresBtn' in html and 'featureMask' in html
+    assert '这个 Agent 能做什么' in html
+    assert 'data-feature-q=' in html
+    assert 'openFeatures' in js and 'data-feature-q' in js
+    assert '.feature-grid' in css and '.feature-mask[hidden]' in css
+
+
 def test_mobile_layout_css():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / 'agent' / 'static'
