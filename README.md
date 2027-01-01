@@ -27,7 +27,8 @@ data/
   money_flow/                # 每日资金流（可选）
   news_cache.json            # 题材资讯缓存（数据项目出片时生成，工具只读）
   market_news_cache.json     # 市场级资讯缓存（A股/大盘，数据项目收盘后生成）
-  disclosure_cache.json      # 公告/研报缓存（数据项目收盘后生成，工具只读）
+  disclosure_cache.json      # 公告/研报标题缓存（数据项目收盘后生成，工具只读）
+  disclosure_text.json       # 公告/研报正文片段缓存（数据项目收盘后增量生成）
 ```
 
 ```bash
@@ -96,7 +97,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/market_news?date=&days=&limit=` | 市场级资讯：A股/大盘最近的报道（标题、媒体、链接） |
 | `GET /tools/market_review?date=&days=&limit=` | 大盘复盘：情绪、排名、天梯、宽度 + 市场资讯（不确认因果） |
 | `GET /tools/week_review?end=&days=` | 一周复盘：区间情绪/涨停统计、题材累计、最高板与最强一天 |
-| `GET /tools/disclosures?query=&date=&days=&limit=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接） |
+| `GET /tools/disclosures?query=&date=&days=&limit=&snippets=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接），`snippets` 返回正文相关片段 |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/theme_strength?date=&top_n=` | 涨停家数前 N 题材强度评分（7 维，0–100，强/中/弱） |
@@ -351,11 +352,11 @@ PROFILE=user .venv/bin/python eval/run_agent.py --suite compliance  # 用户版�
 .venv/bin/python eval/stability.py    # 连续 3 次，汇总稳定性
 ```
 
-116 题金标里 106 题当前可评（确定性工具，277 数字 + 112 状态断言全部通过），10 题（拒答/RAG）
+117 题金标里 106 题当前可评（确定性工具，277 数字 + 112 状态断言全部通过），11 题（拒答/RAG）
 由单 Agent 评测；另加 10 条多轮题，共 126 题（date-02 跳过，实跑 125）。覆盖评测 90 题（C80 / R0 / X8 / M2）。
 2026-12-27 多轮子集单独跑 **10/10**（工具完全匹配 90%、P95 3.66s）；扩题前全量基线为 **113/114**（唯一失败 date-08 是题面未写「前 10 个题材」口径，模型改用
 top_n=20；补题面与参数后单题复测通过，按修正口径 114/114）、工具完全匹配 93.8%、覆盖 99.0%、P95 6.86s；
-资讯题 2/2、RAG 题 4/4；资讯题参数与引用支持各 4/4（`eval/run_agent.py --category rag`）。
+资讯题 2/2、RAG 题 5/5；资讯/公告题参数与引用支持 5/5（`eval/run_agent.py --category rag`）。
 用户版合规集 14 题（荐股/预测/实时/交易指令）在 `PROFILE=user` 与 `self` 下各 14/14
 （`eval/run_agent.py --suite compliance`）。
 报告写入 `eval/report.md` / `eval/agent_report.md`，题库与口径见 [eval/README.md](eval/README.md)。
@@ -473,9 +474,10 @@ agent 从数据目录读取（见上一节）。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。
   题材资讯缓存已接入 `get_theme_news`（标题/媒体/原文链接；收盘预热前 10、出片补前 5，保留 45 天）；
   市场级资讯已接入 `get_market_news`（A股/大盘近几日报道）；
-  公告与研报已接入 `get_disclosures`（近期涨停股公告 7 天、个股研报 30 天 + 全市场行业研报 30 天）；
+  公告与研报已接入 `get_disclosures`（近期涨停股公告 7 天、个股研报 30 天 + 全市场行业研报 30 天；
+  收盘后缓存正文，按题材/个股摘录相关段落并带原文链接）；
   「为什么」类问题用 `get_market_review` / `get_theme_news` 给行情数据 + 资讯线索，
-  明确不确认因果。RAG 的正文/片段检索、向量召回、事件归因与评测扩展已标记暂缓，
+  明确不确认因果。RAG 的向量召回、事件归因与正文级评测扩展已标记暂缓，
   清单见 [docs/metrics.md](docs/metrics.md) 第八节。
 - P4：已做两轮多 Agent 小实验，均未采用，默认保持单 Agent：
   Planner → Executor → Verifier 在 21 题上通过率无提升、P95 6.22→26.02s（ADR 0018）；

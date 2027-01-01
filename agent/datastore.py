@@ -27,6 +27,7 @@ PATTERNS = [
     'news_cache.json',
     'market_news_cache.json',
     'disclosure_cache.json',
+    'disclosure_text.json',
 ]
 
 # 关键词表在数据项目的 core/（数据项目维护，agent 仓库不放副本）；

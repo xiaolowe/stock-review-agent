@@ -7,7 +7,7 @@ import re
 
 RAG_TOOLS = {'get_theme_news', 'get_market_news', 'get_disclosures',
              'get_market_review'}
-URL_RE = re.compile(r'https?://[^\s)\]}>，。；、]+')
+URL_RE = re.compile(r'https?://[^\s)\]}>，。；、（）【】「」『』]+')
 NO_ANSWER_WORDS = ('没有检索到', '未检索到', '没有资讯', '暂无资讯',
                    '没有缓存', '没有公告', '没有找到', '未接入', '没有接入',
                    '没有新闻', '没有消息')
@@ -50,7 +50,7 @@ def source_items(trace):
 
 
 def answer_urls(answer):
-    return {u.rstrip('.,;:，。；：') for u in URL_RE.findall(answer or '')}
+    return {u.strip('.,;:，。；：|*`') for u in URL_RE.findall(answer or '')}
 
 
 def evaluate(answer, trace, args_ok=True):

@@ -1026,6 +1026,7 @@ def theme_profile(theme, days=10, end=''):
 NEWS = os.path.join(DATA, 'news_cache.json')
 MARKET_NEWS = os.path.join(DATA, 'market_news_cache.json')
 DISCLOSURE = os.path.join(DATA, 'disclosure_cache.json')
+DISCLOSURE_TEXT = os.path.join(DATA, 'disclosure_text.json')
 
 # 与取数项目 render/theme_news.py 的过滤保持一致：行情播报模板稿不算催化。
 _NEWS_NOISE = (
@@ -1228,7 +1229,188 @@ def _disclosure_items(items, start, end):
     return out
 
 
-def disclosures(query, end='', days=30, limit=8):
+def _disclosure_text():
+    def build():
+        try:
+            with open(DISCLOSURE_TEXT, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data.get('items') or {} if isinstance(data, dict) else {}
+    return _cached(('disclosure_text',), build)
+
+
+def _text_chunks(text, size=280):
+    blocks, buf = [], ''
+    for raw in str(text or '').splitlines():
+        line = re.sub(r'\s+', ' ', raw).strip()
+        if not line:
+            if buf:
+                blocks.append(buf)
+                buf = ''
+            continue
+        if '证券代码' in line and '公告编号' in line:
+            if buf:
+                blocks.append(buf)
+                buf = ''
+            blocks.append(line)
+            continue
+        heading = len(line) <= 20 and line[-1] not in '。！？；'
+        if buf and (buf[-1] in '。！？；' or (line.endswith(('：', ':'))
+                                             and len(line) <= 24)
+                    or heading):
+            blocks.append(buf)
+            buf = ''
+        if heading:
+            blocks.append(line)
+            continue
+        buf += line
+    if buf:
+        blocks.append(buf)
+
+    chunks = []
+    for block in blocks:
+        if len(block) <= size:
+            chunks.append(block)
+            continue
+        buf = ''
+        for part in re.findall(r'[^。！？；]+[。！？；]?', block):
+            if len(buf) + len(part) <= size:
+                buf += part
+            else:
+                if buf:
+                    chunks.append(buf)
+                buf = part
+        if buf:
+            chunks.append(buf)
+    return [c for c in chunks if len(c) >= 16]
+
+
+def _stock_theme(code):
+    rows = [r for r in _rows() if r.get('代码') == code]
+    if not rows:
+        return ''
+    row = max(rows, key=lambda r: r.get('日期') or '')
+    return (row.get('主题材') or '').strip()
+
+
+def _snippet_terms(query, theme, code, name):
+    terms = set()
+    if theme:
+        terms.update(_theme_words(theme))
+    if name:
+        terms.add(name)
+    if code:
+        terms.add(code)
+    for part in re.split(r'[\s,，。；;、/|]+', str(query or '')):
+        part = part.strip()
+        if len(part) >= 2 and part not in {
+                '公告', '研报', '消息', '内容', '具体', '什么', '最近',
+                '说了', '怎么', '如何', '一下', '这只', '那个'}:
+            terms.add(part)
+    return sorted((t for t in terms if len(t) >= 2), key=len, reverse=True)
+
+
+def _disclosure_snippets(codes, theme, query, start_s, end_s, limit):
+    """从公告/研报正文缓存里摘出和题材/个股最相关的段落。"""
+    items = _disclosure_text()
+    if not items or limit <= 0:
+        return []
+    code_set = {c for c in codes if c}
+    theme_query = bool(theme)
+    code = next(iter(code_set), '') if not theme and len(code_set) == 1 else ''
+    name = ''
+    if code:
+        try:
+            name = resolve_stock(code)[1]
+        except ValueError:
+            name = ''
+        if not theme:
+            theme = _stock_theme(code)
+    words = _theme_words(theme) if theme else []
+    terms = _snippet_terms(query, theme, code, name)
+    theme_terms = set(words)
+    focus_words = ('中标', '订单', '合同', '收购', '重组', '业绩', '预增',
+                   '减持', '增持', '回购', '异常波动', '风险', '项目', '投产',
+                   '产能', '涨价', '获批', '合作', '协议', '控制权', '问询',
+                   '诉讼', '股权')
+    dull_words = ('律师事务所', '表决结果', '出席会议', '授权委托',
+                  '会议通知', '登记')
+
+    picked = []
+    for it in items.values():
+        day = str(it.get('date') or '')[:10]
+        if not (start_s <= day <= end_s):
+            continue
+        stock_code = str(it.get('stock_code') or '')
+        if theme_query:
+            in_scope = stock_code in code_set or (
+                it.get('kind') == 'report'
+                and any(w in (it.get('title') or '') for w in words))
+        else:
+            in_scope = stock_code in code_set
+        if not in_scope:
+            continue
+        title = it.get('title') or ''
+        if (theme_query and stock_code in code_set
+                and it.get('kind') == 'announcement'):
+            blob = title + (it.get('text') or '')
+            if not any(w in blob for w in words):
+                continue
+        title_score = sum(4 for w in words if w in title)
+        title_score += 4 if any(f in title for f in focus_words) else 0
+        title_score -= 4 if any(d in title for d in dull_words) else 0
+        chunks = _text_chunks(it.get('text'))
+        for idx, chunk in enumerate(chunks):
+            if '证券代码' in chunk and '公告编号' in chunk:
+                continue
+            score = title_score + sum(
+                3 if t in theme_terms else min(len(t), 6)
+                for t in terms if t in chunk)
+            if any(w in chunk for w in focus_words):
+                score += 3
+            if any(w in chunk for w in dull_words):
+                score -= 3
+            if idx < 2 and score > 0:
+                score += 1
+            if score <= 0:
+                continue
+            picked.append((score, idx, it, chunk))
+    if not picked:
+        return []
+
+    picked.sort(key=lambda x: (-x[0], x[2].get('date') or '', x[1]))
+    seen, out, per_item = set(), [], Counter()
+    for score, idx, it, chunk in picked:
+        key = re.sub(r'\s+', '', chunk)[:40]
+        if key in seen:
+            continue
+        url = it.get('url') or ''
+        if per_item[url] >= 2:
+            continue
+        plain = re.sub(r'\s+', '', chunk)
+        if any(plain[i:i + 24] in re.sub(r'\s+', '', x['text'])
+               for x in out for i in range(0, max(1, len(plain) - 23))):
+            continue
+        seen.add(key)
+        per_item[url] += 1
+        out.append({
+            'kind': it.get('kind') or '',
+            'kind_label': '公告' if it.get('kind') == 'announcement' else '研报',
+            'date': it.get('date') or '',
+            'title': it.get('title') or '',
+            'stock_code': it.get('stock_code') or '',
+            'stock_name': it.get('stock_name') or '',
+            'org': it.get('org') or '',
+            'url': url,
+            'text': chunk[:300],
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def disclosures(query, end='', days=30, limit=8, snippets=3):
     """个股或题材近期的公告与研报（读取数项目的 disclosure_cache）。
 
     缓存覆盖最近 5 个交易日涨停过的股票：公告近 7 天、个股研报近 30 天，
@@ -1315,6 +1497,9 @@ def disclosures(query, end='', days=30, limit=8):
     industry = _dedupe(industry, lambda x: (x.get('date'), x.get('title'),
                                             x.get('org')))
     limit = max(1, min(int(limit or 8), 20))
+    snippet_limit = max(0, min(int(snippets or 0), 8))
+    snips = _disclosure_snippets(codes, theme, q, start_s, end_s,
+                                 snippet_limit)
     count = len(announcements) + len(reports) + len(industry)
     return {
         'query': q,
@@ -1328,6 +1513,8 @@ def disclosures(query, end='', days=30, limit=8):
         'announcements': announcements[:limit],
         'reports': reports[:limit],
         'industry_reports': industry[:limit],
+        'snippets': snips,
+        'snippet_count': len(snips),
     }
 
 

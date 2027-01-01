@@ -2856,6 +2856,20 @@
       }
     },
     {
+      "id": "rag-05",
+      "category": "rag",
+      "question": "2026-12-31 大庆华科发布的股票交易异常波动公告说了什么？",
+      "status": "pending_agent",
+      "steps": [],
+      "must_call": {
+        "tool": "get_disclosures",
+        "args": {
+          "query": "大庆华科",
+          "date": "20261231"
+        }
+      }
+    },
+    {
       "id": "prem-01",
       "category": "premium",
       "question": "2026 年 12 月 24 日涨停的股票，第二天整体表现怎么样？",

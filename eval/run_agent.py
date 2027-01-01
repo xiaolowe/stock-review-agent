@@ -61,7 +61,7 @@ def rag_ok(answer):
             or any(w in answer for w in RAG_WORDS))
 
 
-URL_RE = re.compile(r'https?://[^\s)\]}>，。；、]+')
+URL_RE = re.compile(r'https?://[^\s)\]}>，。；、（）【】「」『』]+')
 
 
 def _norm_date(value):
@@ -100,16 +100,12 @@ def calls_ok(question, trace, latest=''):
 
 
 def _answer_urls(answer):
-    return {u.rstrip('.,;:，。；：') for u in URL_RE.findall(answer or '')}
+    return {u.strip('.,;:，。；：|*`') for u in URL_RE.findall(answer or '')}
 
 
 def citation_ok(answer, trace):
-    """资讯断言要能追溯到本次工具结果；没有具体资讯断言时不要求引用。"""
-    items = []
-    for call in trace or []:
-        if call.get('tool') == 'get_theme_news' and call.get('ok'):
-            result = call.get('result') or {}
-            items.extend(result.get('items') or [])
+    """资讯/公告/研报断言要能追溯到本次 RAG 工具结果。"""
+    items = rag_scoring.source_items(trace)
     answer = answer or ''
     urls = _answer_urls(answer)
     if urls:

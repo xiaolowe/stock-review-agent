@@ -45,3 +45,16 @@ def test_sources_deduped():
     ])
     d = R.evaluate('https://example.com/a', trace)
     assert d['sources'] == 1 and d['supported_links'] == 1
+
+
+def test_markdown_table_url_is_supported():
+    trace = _trace([{'title': '某公告', 'url': 'https://example.com/a'}])
+    d = R.evaluate('| 原文链接 | https://example.com/a |', trace)
+    assert d['supported_links'] == 1 and d['unsupported_links'] == []
+    assert d['faithful'] is True
+
+
+def test_url_followed_by_chinese_note_is_supported():
+    trace = _trace([{'title': '某资讯', 'url': 'https://example.com/a'}])
+    d = R.evaluate('见 https://example.com/a（这条是澄清）', trace)
+    assert d['supported_links'] == 1 and d['unsupported_links'] == []

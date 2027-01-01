@@ -563,10 +563,12 @@ def get_disclosures(
                                description='回看自然日数')] = 30,
     limit: Annotated[int, Query(ge=1, le=20,
                                 description='每类返回条数')] = 8,
+    snippets: Annotated[int, Query(ge=0, le=8,
+                                   description='正文片段条数')] = 3,
 ):
     """个股或题材的公告与研报缓存。"""
     try:
-        return tools.disclosures(query, date, days, limit)
+        return tools.disclosures(query, date, days, limit, snippets)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

@@ -23,5 +23,6 @@
 | [0019](0019-parallel-specialists.md) | 并行 Data + News 实验 | Rejected（未达标） |
 | [0020](0020-policy-gate.md) | 用户版合规闸门用「规则 + LLM 审查」 | Accepted（可选开关，默认关闭） |
 | [0021](0021-parallel-tool-calls.md) | 单 Agent 同一 step 的工具并发 | Accepted（默认开启，可关闭） |
+| [0022](0022-disclosure-body-snippets.md) | 公告/研报正文做收盘缓存与片段检索 | Accepted |
 
 写新 ADR 时复制任意一篇，编号递增；状态用 Proposed / Accepted / Rejected / Superseded。

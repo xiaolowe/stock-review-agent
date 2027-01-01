@@ -364,10 +364,12 @@ ALL_TOOLS = [
         'type': 'function',
         'function': {
             'name': 'get_disclosures',
-            'description': '查个股或题材近期的公告与券商研报：标题、日期、媒体/机构和原文链接。'
+            'description': '查个股或题材近期的公告与券商研报：标题、日期、媒体/机构和原文链接，'
+                           '并摘录正文里与个股/题材最相关的段落（snippets，带原文链接）。'
                            '个股传代码或名称，题材传题材名。覆盖最近 5 个交易日涨停过的股票'
                            '（公告近 7 天、个股研报近 30 天）以及全市场行业研报近 30 天，'
-                           '不是全市场、也不是全部历史；没有就直说未检索到。',
+                           '不是全市场、也不是全部历史；回答正文内容时必须引用对应链接，'
+                           '没有就直说未检索到。',
             'parameters': {
                 'type': 'object',
                 'properties': {
@@ -379,6 +381,8 @@ ALL_TOOLS = [
                              'description': '回看自然日数，默认 30'},
                     'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
                               'description': '公告/研报/行业研报各返回几条，默认 8'},
+                    'snippets': {'type': 'integer', 'minimum': 0, 'maximum': 8,
+                                 'description': '返回几条正文片段，默认 3；0 表示只看标题'},
                 },
                 'required': ['query'],
             },
@@ -836,7 +840,8 @@ def dispatch(name, args):
         try:
             return tools.disclosures(query, str(args.get('date') or ''),
                                      _int(args, 'days', 30, 1, 90),
-                                     _int(args, 'limit', 8, 1, 20))
+                                     _int(args, 'limit', 8, 1, 20),
+                                     _int(args, 'snippets', 3, 0, 8))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_knowledge':

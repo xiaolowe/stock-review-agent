@@ -493,6 +493,20 @@ def main():
         questions.append(q(f'rag-{i:02d}', 'rag', text, [],
                            status='pending_agent', must_call=spec))
 
+    # 正文片段：只在正文缓存里确实有这个公告时加入，数据窗口推进后自动退出
+    try:
+        disc = tools.disclosures('大庆华科', end='20261231', days=7,
+                                 snippets=3)
+    except ValueError:
+        disc = None
+    if disc and disc.get('snippets'):
+        questions.append(q(
+            'rag-05', 'rag',
+            '2026-12-31 大庆华科发布的股票交易异常波动公告说了什么？', [],
+            status='pending_agent',
+            must_call={'tool': 'get_disclosures',
+                       'args': {'query': '大庆华科', 'date': '20261231'}}))
+
     pm = tools.premium('20261224')
     questions.append(q(
         'prem-01', 'premium', '2026 年 12 月 24 日涨停的股票，第二天整体表现怎么样？',

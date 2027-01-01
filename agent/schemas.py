@@ -296,6 +296,9 @@ class DisclosuresOut(BaseModel):
     announcements: list[dict]
     reports: list[dict]
     industry_reports: list[dict]
+    snippets: list[dict] = Field(default_factory=list,
+                                description='正文相关片段，带原文链接')
+    snippet_count: int = 0
 
 
 class CapBucket(BaseModel):
