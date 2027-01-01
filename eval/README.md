@@ -45,7 +45,9 @@ RAG 指标（`eval/rag_scoring.py`）：
 - **标题引用**：回答了来源标题却没给链接会被记为不忠实；
 - **来源召回 recall@k**：金标题可指定 `expected_sources`（标题片段）和 `recall_k`，
   检查前 k 条来源（正文片段优先）是否覆盖期望来源；
-- **无答案判定**：`expected_no_answer` 题为真时，回答必须明确说未检索到/没有缓存。
+- **无答案判定**：`expected_no_answer` 题为真时，回答必须明确说未检索到/没有缓存；
+- **逐条 claim 引用覆盖率**：把带数字/事实词的句子拆成 claim，同一句或后续两句里出现本次
+  工具返回的链接才算已引用；目前只报告，不改变通过判定。
 
 这些指标随 `run_agent --category rag` 输出，也可用 `tests/test_rag_scoring.py` 单独验证。
 

@@ -1445,11 +1445,17 @@ def _disclosure_snippets(codes, theme, query, start_s, end_s, limit):
         title_score = sum(4 for w in words if w in title)
         title_score += 4 if any(f in title for f in focus_words) else 0
         title_score -= 4 if any(d in title for d in dull_words) else 0
+        try:
+            age = (datetime.strptime(end_s, '%Y-%m-%d')
+                   - datetime.strptime(day, '%Y-%m-%d')).days
+        except ValueError:
+            age = 99
+        date_score = 3 if age <= 0 else 1 if age <= 3 else 0
         chunks = _text_chunks(it.get('text'))
         for idx, chunk in enumerate(chunks):
             if '证券代码' in chunk and '公告编号' in chunk:
                 continue
-            score = title_score + sum(
+            score = title_score + date_score + sum(
                 3 if t in theme_terms else min(len(t), 6)
                 for t in terms if t in chunk)
             if any(w in chunk for w in focus_words):

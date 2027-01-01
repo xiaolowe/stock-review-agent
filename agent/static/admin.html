@@ -29,6 +29,7 @@
       <input id="token" type="password" placeholder="X-Admin-Token">
       <button id="load" type="button">查询最近 7 天</button>
       <button id="export" type="button">导出最近 30 天差评</button>
+      <button id="candidates" type="button">导出评测候选</button>
     </div>
     <div id="status" class="muted"></div>
 
@@ -225,8 +226,33 @@
       }
     }
 
+    async function exportCandidates() {
+      statusBox.textContent = '正在整理评测候选…';
+      try {
+        const resp = await fetch('/admin/feedback/candidates?days=30&limit=200',
+                                 { headers: headers() });
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          throw new Error(data.detail || ('HTTP ' + resp.status));
+        }
+        const blob = await resp.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'feedback-candidates-' +
+                     new Date().toISOString().slice(0, 10) + '.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        statusBox.textContent = '已导出评测候选 Markdown';
+      } catch (err) {
+        statusBox.textContent = '导出失败：' + err.message;
+      }
+    }
+
     document.getElementById('load').addEventListener('click', load);
     document.getElementById('export').addEventListener('click', exportBad);
+    document.getElementById('candidates').addEventListener('click', exportCandidates);
     tokenInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') load();
     });

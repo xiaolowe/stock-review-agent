@@ -82,3 +82,14 @@ def test_expected_no_answer_requires_explicit_phrase():
     d = R.evaluate('这个日期没有数据。', [], expected_no_answer=True)
     assert d['no_answer'] is False
     assert d['no_answer_ok'] is False and d['pass'] is False
+
+
+def test_claim_citation_coverage():
+    trace = _trace([{'title': '某资讯', 'url': 'https://example.com/a'}])
+    answer = ('上证指数上涨 10%，见 https://example.com/a。\n'
+              '创业板指下跌 5%。')
+    d = R.evaluate(answer, trace)
+    assert d['claims'] == 2 and d['cited_claims'] == 1
+    assert d['claim_coverage'] == 0.5
+    assert d['uncited_claims'] and '创业板指' in d['uncited_claims'][0]
+    assert R.claim_citations('今天情绪不错。', trace)['claim_coverage'] is None

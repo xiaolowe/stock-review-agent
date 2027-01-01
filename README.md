@@ -127,6 +127,7 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /admin/feedback?days=&limit=` | 最近回答反馈（需 `X-Admin-Token`） |
 | `GET /admin/feedback/summary?days=` | 反馈汇总：点赞/点踩、按日统计、最近差评 |
 | `GET /admin/feedback/export?days=&limit=` | 差评导出 Markdown（评测候选，需 `X-Admin-Token`） |
+| `GET /admin/feedback/candidates?days=&limit=` | 差评去重/分类并建议工具，导出评测候选 Markdown |
 | `GET /admin/usage/summary?days=` | 用量看板：请求、tokens、缓存命中、P95、热门工具 |
 | `POST /auth/redeem` | 兑换会员码：`{"code": "..."}` |
 | `POST /admin/codes` | 批量生成兑换码（需 `X-Admin-Token`） |
@@ -194,7 +195,7 @@ DATA_FROM_MYSQL=1 uvicorn agent.api:app # 启动时自动 materialize
 
 建议接在每日 16:05 的任务后面；重复运行只会补未缓存的问题（`--force` 可强制重算）。
 
-运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈、用量和提问日志可以在 `/static/admin.html` 查看，并可下载最近 30 天差评 Markdown（评测候选）：
+运营接口需要 `ADMIN_TOKEN` 环境变量和 `X-Admin-Token` 请求头；反馈、用量和提问日志可以在 `/static/admin.html` 查看，并可下载最近 30 天差评 Markdown 或去重分类后的评测候选：
 
 ```bash
 curl -X POST http://127.0.0.1:8012/admin/codes \
@@ -216,7 +217,8 @@ curl http://127.0.0.1:8012/admin/usage?day=20261226 \
 ```bash
 .venv/bin/python -m agent.maintenance --days 90 --dry-run   # 先看会删多少
 .venv/bin/python -m agent.maintenance --days 90             # 真删（trace 默认 30 天）
-.venv/bin/python -m agent.feedback_export --days 30         # 差评导出为评测候选
+.venv/bin/python -m agent.feedback_export --days 30         # 差评原文导出
+.venv/bin/python -m agent.feedback_candidates --days 30     # 去重/分类成评测候选
 ```
 
 清理范围：`usage` / `cache` / `conversations`（含孤儿 `messages`）按 90 天，`ip_usage` 按 7 天，

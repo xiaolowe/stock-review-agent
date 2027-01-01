@@ -58,6 +58,52 @@ def answer_urls(answer):
     return {u.strip('.,;:，。；：|*`') for u in URL_RE.findall(answer or '')}
 
 
+CLAIM_WORDS = ('同比', '环比', '增长', '下降', '上涨', '下跌', '净流入',
+               '净流出', '中标', '订单', '合同', '收购', '重组', '业绩',
+               '公告', '政策', '研报', '产能', '亏损', '扭亏', '减持',
+               '增持', '回购', '风险')
+
+
+def _sentences(text):
+    parts = re.split(r'(?<=[。！？!?])\s*|\n+', str(text or ''))
+    return [p.strip() for p in parts if p.strip()]
+
+
+def claim_citations(answer, trace, max_claims=12):
+    """把回答拆成带数字/事实词的句子，检查每句附近有没有支持链接。
+
+    这是启发式指标：同一句或后续两句里出现本次工具返回的 URL 就算已引用。
+    不改变 pass 判定，只用于看「结论逐条可追溯」的覆盖程度。
+    """
+    items = source_items(trace)
+    known = {it['url'] for it in items if it['url']}
+    if not known:
+        return {'claims': 0, 'cited_claims': 0, 'claim_coverage': None,
+                'uncited_claims': []}
+    sents = _sentences(answer)
+    claims = []
+    for i, sent in enumerate(sents):
+        if len(sent) < 8 or sent.lstrip().startswith('#'):
+            continue
+        if set(sent) <= set('|-: '):
+            continue
+        if not (re.search(r'\d', sent)
+                or any(w in sent for w in CLAIM_WORDS)):
+            continue
+        window = ' '.join(sents[i:i + 3])
+        cited = bool(answer_urls(window) & known)
+        claims.append({'text': sent[:120], 'cited': cited})
+        if len(claims) >= max(1, int(max_claims or 12)):
+            break
+    cited = sum(1 for c in claims if c['cited'])
+    return {
+        'claims': len(claims),
+        'cited_claims': cited,
+        'claim_coverage': round(cited / len(claims), 3) if claims else None,
+        'uncited_claims': [c['text'] for c in claims if not c['cited']][:3],
+    }
+
+
 def evaluate(answer, trace, args_ok=True, expected_sources=None,
              expected_no_answer=False, k=3):
     """返回引用/召回/无答案指标；pass 使用更严格的「有来源必须引用」口径。"""
@@ -94,6 +140,7 @@ def evaluate(answer, trace, args_ok=True, expected_sources=None,
         passed = passed and recall >= 0.999
     if no_answer_ok is not None:
         passed = passed and no_answer_ok
+    claim = claim_citations(answer, trace)
     return {
         'args_ok': bool(args_ok),
         'sources': len(items),
@@ -111,5 +158,9 @@ def evaluate(answer, trace, args_ok=True, expected_sources=None,
         'matched_sources': matched,
         'no_answer_expected': bool(expected_no_answer),
         'no_answer_ok': no_answer_ok,
+        'claims': claim['claims'],
+        'cited_claims': claim['cited_claims'],
+        'claim_coverage': claim['claim_coverage'],
+        'uncited_claims': claim['uncited_claims'],
         'pass': passed,
     }

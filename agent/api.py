@@ -26,7 +26,8 @@ from fastapi.responses import (FileResponse, JSONResponse,
 from opentelemetry.trace import Status, StatusCode
 
 from . import (accounts, chart, conversations, daily_report,
-               feedback_export, knowledge, profile, suggestions, tools)
+               feedback_candidates, feedback_export, knowledge, profile,
+               suggestions, tools)
 from .agent import api_key as agent_api_key
 from .agent import run as agent_run
 from .agent import run_stream as agent_run_stream
@@ -811,6 +812,22 @@ def admin_feedback_export(request: Request,
         media_type='text/markdown; charset=utf-8',
         headers={'Content-Disposition':
                  f'attachment; filename="feedback-{day}.md"'})
+
+
+@app.get('/admin/feedback/candidates', tags=['admin'])
+def admin_feedback_candidates(
+    request: Request,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+):
+    _require_admin(request)
+    data = feedback_candidates.build(days, limit)
+    day = (data.get('generated_at') or '')[:10]
+    return Response(
+        content=feedback_candidates.markdown(data),
+        media_type='text/markdown; charset=utf-8',
+        headers={'Content-Disposition':
+                 f'attachment; filename="feedback-candidates-{day}.md"'})
 
 
 @app.get('/admin/questions', response_model=AdminQuestionsOut,
