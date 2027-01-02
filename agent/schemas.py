@@ -299,6 +299,10 @@ class DisclosuresOut(BaseModel):
     window: dict = Field(description='start/end')
     stocks: int = Field(description='涉及的缓存股票数')
     count: int = Field(description='窗口内公告+研报总条数')
+    announcement_type: str = ''
+    announcement_types: dict = Field(default_factory=dict,
+                                     description='公告类型计数')
+    announcement_count: int = 0
     announcements: list[dict]
     reports: list[dict]
     industry_reports: list[dict]

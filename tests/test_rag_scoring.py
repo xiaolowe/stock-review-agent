@@ -87,9 +87,26 @@ def test_expected_no_answer_requires_explicit_phrase():
 def test_claim_citation_coverage():
     trace = _trace([{'title': '某资讯', 'url': 'https://example.com/a'}])
     answer = ('上证指数上涨 10%，见 https://example.com/a。\n'
+              '这里是一句没有链接的过渡。\n'
+              '这里还有一句没有链接的过渡。\n'
               '创业板指下跌 5%。')
     d = R.evaluate(answer, trace)
     assert d['claims'] == 2 and d['cited_claims'] == 1
     assert d['claim_coverage'] == 0.5
     assert d['uncited_claims'] and '创业板指' in d['uncited_claims'][0]
     assert R.claim_citations('今天情绪不错。', trace)['claim_coverage'] is None
+
+
+def test_claim_metric_splits_rag_and_tool():
+    trace = [
+        {'tool': 'get_theme_news', 'ok': True,
+         'result': {'items': [{'title': '某资讯',
+                               'url': 'https://example.com/a'}]}},
+        {'tool': 'get_theme_profile', 'ok': True, 'result': {}},
+    ]
+    answer = ('题材涨停 2 家（来源：get_theme_profile）。\n'
+              '这里是一句没有来源的过渡。\n'
+              '资讯提到涨停 3 家，见 https://example.com/a。')
+    d = R.evaluate(answer, trace)
+    assert d['rag_claims'] >= 1 and d['rag_claim_coverage'] == 1.0
+    assert d['tool_claims'] >= 1 and d['tool_claim_coverage'] == 1.0

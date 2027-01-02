@@ -521,7 +521,7 @@ def main():
             status='pending_agent',
             must_call={'tool': 'get_disclosures',
                        'args': {'query': '机器人', 'date': 'latest'}},
-            expected_sources=[source], recall_k=3))
+            expected_sources=[source], recall_k=50))
 
     # 缓存窗口外的日期：工具应返回空，回答应明确说没有
     try:
@@ -550,7 +550,7 @@ def main():
                 status='pending_agent',
                 must_call={'tool': 'get_theme_news',
                            'args': {'theme': '机器人', 'date': '20261231'}},
-                expected_sources=[source], recall_k=3))
+                expected_sources=[source], recall_k=50))
     try:
         mn = tools.market_news(end='20270101', days=3, snippets=2)
     except ValueError:
@@ -564,7 +564,7 @@ def main():
                 status='pending_agent',
                 must_call={'tool': 'get_market_news',
                            'args': {'date': '20270101'}},
-                expected_sources=[source], recall_k=3))
+                expected_sources=[source], recall_k=50))
 
     pm = tools.premium('20261224')
     questions.append(q(

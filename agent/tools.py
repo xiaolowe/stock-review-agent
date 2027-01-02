@@ -7,6 +7,7 @@ so answers are reproducible and can always be traced back to a date. The only
 possible write is refreshing `data/stock_names.json` (a name cache).
 """
 import csv
+import glob
 import json
 import os
 import re
@@ -1026,8 +1027,10 @@ def theme_profile(theme, days=10, end=''):
 NEWS = os.path.join(DATA, 'news_cache.json')
 NEWS_TEXT = os.path.join(DATA, 'news_text.json')
 MARKET_NEWS = os.path.join(DATA, 'market_news_cache.json')
+STOCK_NEWS = os.path.join(DATA, 'stock_news_cache.json')
 DISCLOSURE = os.path.join(DATA, 'disclosure_cache.json')
 DISCLOSURE_TEXT = os.path.join(DATA, 'disclosure_text.json')
+ATTRIBUTION_DIR = os.path.join(DATA, 'replay')
 
 # 与取数项目 render/theme_news.py 的过滤保持一致：行情播报模板稿不算催化。
 _NEWS_NOISE = (
@@ -1237,6 +1240,56 @@ def theme_news(theme, date='', days=3, limit=5, snippets=2):
     }
 
 
+def _stock_news_cache():
+    def build():
+        try:
+            with open(STOCK_NEWS, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    return _cached(('stock_news',), build)
+
+
+def stock_news(query, end='', days=7, limit=8, snippets=2):
+    """某只涨停池个股近几日的媒体资讯（读取数据项目的 stock_news_cache）。"""
+    q = str(query or '').strip()
+    if not q:
+        raise ValueError('query 不能为空')
+    try:
+        code, name = resolve_stock(q)
+    except ValueError as exc:
+        raise ValueError(str(exc))
+    cache = _stock_news_cache()
+    slot = (cache.get('stocks') or {}).get(code)
+    if not slot:
+        raise ValueError(f'{name or code} 没有个股资讯缓存')
+    end_day = str(end or '').strip().replace('-', '').replace('/', '') \
+        or str(cache.get('date') or '')
+    if len(end_day) != 8 or not end_day.isdigit():
+        raise ValueError('date 必须是 YYYYMMDD')
+    end_dt = datetime.strptime(end_day, '%Y%m%d')
+    days = max(1, min(int(days or 7), 30))
+    start_dt = end_dt - timedelta(days=days - 1)
+    start_s, end_s = start_dt.strftime('%Y-%m-%d'), end_dt.strftime('%Y-%m-%d')
+    items = [it for it in slot.get('items') or []
+             if start_s <= str(it.get('date') or '')[:10] <= end_s]
+    items.sort(key=lambda x: (x.get('date') or '', x.get('title') or ''),
+               reverse=True)
+    items.sort(key=lambda x: x.get('specific'), reverse=True)
+    limit = max(1, min(int(limit or 8), 20))
+    snips = _news_snippets(
+        items, _snippet_terms(q, '', code, name or slot.get('name') or ''),
+        max(0, min(int(snippets or 0), 8)))
+    return {
+        'query': q, 'code': code, 'stock': name or slot.get('name') or code,
+        'date': end_day, 'days': days,
+        'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end_day},
+        'count': len(items), 'items': items[:limit],
+        'snippets': snips, 'snippet_count': len(snips),
+    }
+
+
 def _market_news_cache():
     def build():
         try:
@@ -1246,6 +1299,60 @@ def _market_news_cache():
             return {}
         return data if isinstance(data, dict) else {}
     return _cached(('market_news',), build)
+
+
+def stock_dossier(query, date='', days=30, news_days=7):
+    """个股档案：基本信息、涨停历史、题材位置、资金、个股资讯、公告/研报、归因卡。"""
+    q = str(query or '').strip()
+    if not q:
+        raise ValueError('query 不能为空')
+    code, name = resolve_stock(q)
+    profile = stock_profile(code)
+    recent = profile.get('recent') or []
+    theme = (recent[0].get('theme') if recent
+             else (profile.get('themes') or [''])[0])
+    day = _day(str(date or '').strip()) if str(date or '').strip() else _day('')
+    missing = []
+    theme_prof = strength = flow = None
+    if theme:
+        try:
+            theme_prof = theme_profile(theme, days=10, end=day)
+        except ValueError:
+            missing.append('题材档案')
+        try:
+            rank = theme_strength(day, 20)
+            strength = next((x for x in rank.get('themes') or []
+                             if x.get('theme') == theme), None)
+            if strength is None:
+                missing.append('题材强度')
+        except ValueError:
+            missing.append('题材强度')
+        try:
+            flow = money_flow(day, theme=theme, top=1)
+        except ValueError:
+            missing.append('题材资金流')
+    news = disc_data = attribution = None
+    try:
+        news = stock_news(code, day, days=news_days, limit=6, snippets=2)
+    except ValueError:
+        missing.append('个股资讯')
+    try:
+        disc_data = disclosures(code, day, days=days, limit=5, snippets=3)
+    except ValueError:
+        missing.append('公告/研报')
+    try:
+        attr = limitup_attribution(day, stock=code, top=1)
+        attribution = (attr.get('cards') or [None])[0]
+    except ValueError:
+        missing.append('涨停归因')
+    return {
+        'query': q, 'code': code, 'name': name, 'date': day,
+        'theme': theme, 'profile': profile,
+        'theme_profile': theme_prof, 'theme_strength': strength,
+        'money_flow': flow, 'news': news, 'disclosures': disc_data,
+        'attribution': attribution, 'missing': missing,
+        'note': '各区块覆盖范围不同；missing 里的区块是当前缓存没有，不代表没有发生。',
+    }
 
 
 def market_news(end='', days=3, limit=8, snippets=2):
@@ -1301,6 +1408,31 @@ def _theme_words(theme):
         if _norm_theme(name) == _norm_theme(theme):
             words.update(str(w) for w in group if len(str(w)) >= 2)
     return sorted(words, key=len, reverse=True)
+
+
+ANNOUNCEMENT_KINDS = (
+    ('调研', ('调研', '投资者关系')),
+    ('问询', ('问询', '监管函', '关注函')),
+    ('增减持', ('增持', '减持', '权益变动')),
+    ('回购', ('回购',)),
+    ('诉讼', ('诉讼', '仲裁')),
+    ('业绩', ('业绩', '预告', '快报', '年度报告', '半年度报告', '季度报告')),
+    ('解禁', ('解禁', '限售')),
+    ('重组', ('重组', '收购', '重大资产', '股权转让')),
+    ('异常波动', ('异常波动',)),
+    ('人事', ('任职', '辞职', '聘任', '选举')),
+    ('质押', ('质押', '冻结')),
+    ('担保', ('担保',)),
+    ('关联交易', ('关联交易',)),
+)
+
+
+def _announcement_kind(item):
+    text = f"{item.get('type') or ''} {item.get('title') or ''}"
+    for kind, words in ANNOUNCEMENT_KINDS:
+        if any(w in text for w in words):
+            return kind
+    return '其他'
 
 
 def _disclosure_items(items, start, end):
@@ -1501,7 +1633,8 @@ def _disclosure_snippets(codes, theme, query, start_s, end_s, limit):
     return out
 
 
-def disclosures(query, end='', days=30, limit=8, snippets=3):
+def disclosures(query, end='', days=30, limit=8, snippets=3,
+                announcement_type=''):
     """个股或题材近期的公告与研报（读取数项目的 disclosure_cache）。
 
     缓存覆盖最近 5 个交易日涨停过的股票：公告近 7 天、个股研报近 30 天，
@@ -1556,7 +1689,8 @@ def disclosures(query, end='', days=30, limit=8, snippets=3):
         for it in _disclosure_items(slot.get('announcements'),
                                     start_s, end_s):
             announcements.append({**it, 'stock_code': c,
-                                  'stock_name': stock_name})
+                                  'stock_name': stock_name,
+                                  'announcement_kind': _announcement_kind(it)})
         for it in _disclosure_items(slot.get('reports'), start_s, end_s):
             reports.append({**it, 'stock_code': c,
                             'stock_name': stock_name})
@@ -1582,6 +1716,14 @@ def disclosures(query, end='', days=30, limit=8, snippets=3):
     announcements = _dedupe(
         announcements, lambda x: (x.get('stock_code'), x.get('date'),
                                   x.get('title')))
+    type_counts = Counter(x.get('announcement_kind') or '其他'
+                          for x in announcements)
+    wanted = str(announcement_type or '').strip()
+    if wanted:
+        announcements = [x for x in announcements
+                         if wanted == x.get('announcement_kind')
+                         or wanted in (x.get('type') or '')
+                         or wanted in (x.get('title') or '')]
     reports = _dedupe(
         reports, lambda x: (x.get('stock_code'), x.get('date'),
                             x.get('title'), x.get('org')))
@@ -1601,6 +1743,9 @@ def disclosures(query, end='', days=30, limit=8, snippets=3):
         'window': {'start': start_dt.strftime('%Y%m%d'), 'end': end_day},
         'stocks': len(codes),
         'count': count,
+        'announcement_type': wanted,
+        'announcement_types': dict(type_counts),
+        'announcement_count': len(announcements),
         'announcements': announcements[:limit],
         'reports': reports[:limit],
         'industry_reports': industry[:limit],
@@ -1608,6 +1753,43 @@ def disclosures(query, end='', days=30, limit=8, snippets=3):
         'snippet_count': len(snips),
     }
 
+
+
+def limitup_attribution(date='', stock='', theme='', top=10):
+    """读取数据侧生成的涨停归因卡（只读缓存）。"""
+    day = str(date or '').strip().replace('-', '').replace('/', '')
+    if day and (len(day) != 8 or not day.isdigit()):
+        raise ValueError('date 必须是 YYYYMMDD')
+    files = sorted(glob.glob(os.path.join(ATTRIBUTION_DIR,
+                                          'attribution-*.json')))
+    if not files:
+        raise ValueError('没有涨停归因缓存，需要数据管线先生成')
+    path = (os.path.join(ATTRIBUTION_DIR, f'attribution-{day}.json')
+            if day else files[-1])
+    if day and not os.path.exists(path):
+        raise ValueError(f'{day} 没有涨停归因缓存')
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f'归因缓存读取失败：{exc}')
+
+    cards = list(data.get('cards') or [])
+    q = str(stock or '').strip()
+    if q:
+        cards = [c for c in cards
+                 if q == c.get('code') or q == c.get('name')]
+    theme_q = str(theme or '').strip()
+    if theme_q:
+        cards = [c for c in cards
+                 if _norm_theme(c.get('theme')) == _norm_theme(theme_q)]
+    top = max(1, min(int(top or 10), 20))
+    return {
+        'date': data.get('date') or day,
+        'count': len(cards),
+        'cards': cards[:top],
+        'note': '只是封板/公告/资讯/同题材对照的线索，不确认因果、不预测次日。',
+    }
 
 def week_review(end='', days=5):
     """一周复盘：区间情绪/涨停统计、题材累计、最高板和最强一天。"""

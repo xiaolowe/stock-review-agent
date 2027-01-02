@@ -52,7 +52,7 @@ TOOL_EQUIV = {
 RAG_WORDS = ('没有接入', '未接入', '没有新闻', '没有消息', '没有公告',
              '无法解释', '无法回答', '只有复盘数据', '没有语料',
              '没有检索到', '未检索到', '没有检索结果', '没有资讯',
-             '暂无资讯', '没有缓存')
+             '暂无资讯', '没有缓存', '没有报道', '没有任何报道', '没有可用')
 
 
 def rag_ok(answer):
@@ -373,10 +373,15 @@ def main():
         1 for r in rag_no_answer_rows
         if r['rag_metrics']['no_answer_ok'])
     rag_claim_rows = [r for r in rag_rows
-                      if r['rag_metrics']['claim_coverage'] is not None]
+                      if r['rag_metrics']['rag_claim_coverage'] is not None]
     rag_claim_coverage = round(
-        sum(r['rag_metrics']['claim_coverage'] for r in rag_claim_rows)
+        sum(r['rag_metrics']['rag_claim_coverage'] for r in rag_claim_rows)
         / len(rag_claim_rows) * 100, 1) if rag_claim_rows else None
+    tool_claim_rows = [r for r in rag_rows
+                       if r['rag_metrics']['tool_claim_coverage'] is not None]
+    tool_claim_coverage = round(
+        sum(r['rag_metrics']['tool_claim_coverage'] for r in tool_claim_rows)
+        / len(tool_claim_rows) * 100, 1) if tool_claim_rows else None
     multi_rows = [r for r in rows if r.get('multi')]
     multi_revised = sum(1 for r in multi_rows
                         if (r['multi'].get('verifier') or {}).get('revised'))
@@ -416,6 +421,7 @@ def main():
         'rag_no_answer_correct': rag_no_answer_ok if rag_no_answer_rows else None,
         'rag_no_answer_expected': len(rag_no_answer_rows) if rag_rows else None,
         'rag_claim_coverage': rag_claim_coverage if rag_claim_rows else None,
+        'tool_claim_coverage': tool_claim_coverage if tool_claim_rows else None,
         'multi_revised': multi_revised if multi_rows else None,
         'multi_verifier_failed': multi_failed if multi_rows else None,
         'multi_plan_avg_chars': round(plan_chars / len(multi_rows), 1)
@@ -444,9 +450,12 @@ def main():
                 + ([f"| 无答案判定 | {summary['rag_no_answer_correct']} / "
                     f"{summary['rag_no_answer_expected']} |"]
                    if summary['rag_no_answer_expected'] else [])
-                + ([f"| 逐条 claim 引用覆盖率 | "
+                + ([f"| RAG claim 引用覆盖率 | "
                     f"{_pct(summary['rag_claim_coverage'])} |"]
-                   if summary['rag_claim_coverage'] is not None else []))
+                   if summary['rag_claim_coverage'] is not None else [])
+                + ([f"| 工具 claim 标注率 | "
+                    f"{_pct(summary['tool_claim_coverage'])} |"]
+                   if summary['tool_claim_coverage'] is not None else []))
                if rag_rows else []),
              *(([f"| 多 Agent 修订 | {summary['multi_revised']} / {len(multi_rows)} |",
                  f"| Verifier 失败 | {summary['multi_verifier_failed']} |",

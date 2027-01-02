@@ -345,6 +345,56 @@ ALL_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'get_stock_dossier',
+            'description': '个股档案：一次返回基本信息、涨停历史、题材位置、资金流、'
+                           '个股资讯、公告/研报和涨停归因卡。用于「给我看看这只股票」'
+                           '「这只票最近怎么样」。只覆盖涨停池个股；missing 里的区块是'
+                           '当前缓存没有，不代表没有发生。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string',
+                              'description': '6 位代码或股票名称'},
+                    'date': {'type': 'string',
+                             'description': '截止日期 YYYYMMDD，默认最新交易日'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 90,
+                             'description': '公告/研报回看自然日，默认 30'},
+                    'news_days': {'type': 'integer', 'minimum': 1, 'maximum': 30,
+                                  'description': '个股资讯回看自然日，默认 7'},
+                },
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_stock_news',
+            'description': '查某只涨停池个股近几日的媒体资讯：标题、日期、媒体、'
+                           '原文链接和正文片段。用于「这只票最近有什么新闻」。'
+                           '只覆盖最近 5 个交易日涨停股、近 7 天；没有缓存就直说未检索到，'
+                           '不要把题材资讯当成个股新闻。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string',
+                              'description': '6 位代码或股票名称'},
+                    'date': {'type': 'string',
+                             'description': '截止日期 YYYYMMDD，默认缓存日期'},
+                    'days': {'type': 'integer', 'minimum': 1, 'maximum': 30,
+                             'description': '回看自然日数，默认 7'},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                              'description': '返回条数，默认 8'},
+                    'snippets': {'type': 'integer', 'minimum': 0, 'maximum': 8,
+                                 'description': '正文片段条数，默认 2'},
+                },
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'get_market_news',
             'description': '查最近的市场级资讯（A 股/大盘）：标题、日期、媒体、原文链接，'
                            '并摘录正文里与大盘/政策最相关的段落（snippets，带原文链接）。'
@@ -390,8 +440,33 @@ ALL_TOOLS = [
                               'description': '公告/研报/行业研报各返回几条，默认 8'},
                     'snippets': {'type': 'integer', 'minimum': 0, 'maximum': 8,
                                  'description': '返回几条正文片段，默认 3；0 表示只看标题'},
+                    'announcement_type': {'type': 'string',
+                                          'description': '只返回某类公告：调研/问询/增减持/回购/诉讼/业绩/解禁/重组/异常波动'},
                 },
                 'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'get_limitup_attribution',
+            'description': '查某日某只股票或题材的涨停归因卡：封板时间、公告、'
+                           '题材资讯时间线、同题材涨停/未涨停对照和启发式分类。'
+                           '用于「它为什么涨停/这个题材为什么强」；只能作为线索，'
+                           '不确认因果、不预测次日。没有归因缓存就直说未生成。',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'date': {'type': 'string',
+                             'description': '交易日 YYYYMMDD，默认最新归因缓存'},
+                    'stock': {'type': 'string',
+                              'description': '股票代码或名称，可选'},
+                    'theme': {'type': 'string',
+                              'description': '题材名，可选；和 stock 二选一'},
+                    'top': {'type': 'integer', 'minimum': 1, 'maximum': 20,
+                            'description': '最多返回几张卡，默认 10'},
+                },
             },
         },
     },
@@ -834,12 +909,40 @@ def dispatch(name, args):
                                        _int(args, 'limit', 8, 1, 20))
         except ValueError as e:
             raise ToolError(str(e))
+    if name == 'get_stock_dossier':
+        try:
+            return tools.stock_dossier(
+                str(args.get('query') or ''),
+                str(args.get('date') or ''),
+                _int(args, 'days', 30, 1, 90),
+                _int(args, 'news_days', 7, 1, 30))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_stock_news':
+        try:
+            return tools.stock_news(
+                str(args.get('query') or ''),
+                str(args.get('date') or ''),
+                _int(args, 'days', 7, 1, 30),
+                _int(args, 'limit', 8, 1, 20),
+                _int(args, 'snippets', 2, 0, 8))
+        except ValueError as e:
+            raise ToolError(str(e))
     if name == 'get_market_news':
         try:
             return tools.market_news(str(args.get('date') or ''),
                                      _int(args, 'days', 3, 1, 30),
                                      _int(args, 'limit', 8, 1, 20),
                                      _int(args, 'snippets', 2, 0, 8))
+        except ValueError as e:
+            raise ToolError(str(e))
+    if name == 'get_limitup_attribution':
+        try:
+            return tools.limitup_attribution(
+                str(args.get('date') or ''),
+                str(args.get('stock') or ''),
+                str(args.get('theme') or ''),
+                _int(args, 'top', 10, 1, 20))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_disclosures':
@@ -850,7 +953,8 @@ def dispatch(name, args):
             return tools.disclosures(query, str(args.get('date') or ''),
                                      _int(args, 'days', 30, 1, 90),
                                      _int(args, 'limit', 8, 1, 20),
-                                     _int(args, 'snippets', 3, 0, 8))
+                                     _int(args, 'snippets', 3, 0, 8),
+                                     str(args.get('announcement_type') or ''))
         except ValueError as e:
             raise ToolError(str(e))
     if name == 'get_knowledge':

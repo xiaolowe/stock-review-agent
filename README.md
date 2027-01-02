@@ -55,7 +55,7 @@ python -m agent.cli members --theme 机器人 --date 20261216
 
 ## 工具服务（P1）
 
-同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用。当前共 33 个工具：
+同一套工具也提供 HTTP 契约，供后续 Java 平台或 LLM 工具调用。当前共 36 个工具：
 
 ```bash
 .venv/bin/uvicorn agent.api:app --port 8010 --workers 4
@@ -99,11 +99,14 @@ QPS 176.8，P95 1.49s，成功率 100%。
 | `GET /tools/theme_compare?theme_a=&theme_b=&days=&end=` | 两个题材横向对比 |
 | `GET /tools/cap_breadth?date=` | 按流通市值分档的涨停结构（小/中/大盘） |
 | `GET /tools/knowledge?query=` | 口径知识库：指标定义、计算方式、数据范围 |
+| `GET /tools/stock_dossier?query=&date=&days=&news_days=` | 个股档案：基本信息、涨停历史、题材位置、资金、个股资讯、公告研报、归因卡 |
+| `GET /tools/stock_news?query=&date=&days=&limit=&snippets=` | 涨停池个股资讯：标题、日期、媒体、原文链接、正文片段 |
 | `GET /tools/theme_news?theme=&date=&days=&limit=&snippets=` | 题材资讯缓存：标题、日期、媒体、原文链接，`snippets` 返回正文片段 |
 | `GET /tools/market_news?date=&days=&limit=&snippets=` | 市场级资讯：A股/大盘最近的报道，`snippets` 返回正文片段 |
 | `GET /tools/market_review?date=&days=&limit=` | 大盘复盘：情绪、排名、天梯、宽度 + 市场资讯（不确认因果） |
 | `GET /tools/week_review?end=&days=` | 一周复盘：区间情绪/涨停统计、题材累计、最高板与最强一天 |
-| `GET /tools/disclosures?query=&date=&days=&limit=&snippets=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接），`snippets` 返回正文相关片段 |
+| `GET /tools/limitup_attribution?date=&stock=&theme=&top=` | 涨停归因卡：封板、公告、题材资讯时间线、同题材未涨停对照（不确认因果） |
+| `GET /tools/disclosures?query=&date=&days=&limit=&snippets=&announcement_type=` | 公告与研报：个股/题材的公告、个股研报与行业研报（含链接），`announcement_type` 可按调研/问询/增减持/回购/诉讼/业绩/解禁/重组过滤 |
 | `GET /tools/money_flow?date=&theme=&top=` | 涨停股资金流向：题材净流入、个股净流入排名 |
 | `GET /tools/theme_profile?theme=&days=&end=` | 题材档案：今日排名、区间走势、成员规模、资金 |
 | `GET /tools/theme_strength?date=&top_n=` | 涨停家数前 N 题材强度评分（7 维，0–100，强/中/弱） |
@@ -483,7 +486,8 @@ agent 从数据目录读取（见上一节）。
 
 - 未开发事项与优先级见 [docs/backlog.md](docs/backlog.md)；自用交易决策的范围、阶段和风控见
   [docs/self-use-trading.md](docs/self-use-trading.md)，首轮回测报告见
-  [docs/backtest-limitup.md](docs/backtest-limitup.md)；已完成阶段与指标见
+  [docs/backtest-limitup.md](docs/backtest-limitup.md)，涨停归因卡见
+  [docs/limitup-attribution.md](docs/limitup-attribution.md)；已完成阶段与指标见
   [docs/metrics.md](docs/metrics.md)。
 - P2（已完成）：79 题覆盖评测（含多轮、模糊表述，N 类清零）；图表前端渲染；CI 门禁。
 - P3：接 RAG（每日 audit、题材新闻、规则），让「为什么/有什么消息」类问题可答并带引用。

@@ -84,3 +84,16 @@ def test_disclosures_theme_reports():
 def test_disclosures_unknown():
     r = client.get('/tools/disclosures', params={'query': '不存在的票'})
     assert r.status_code == 404
+
+
+def test_announcement_kind_mapping():
+    assert tools._announcement_kind(
+        {'type': '调研活动', 'title': ''}) == '调研'
+    assert tools._announcement_kind(
+        {'type': '回复问询函公告', 'title': ''}) == '问询'
+    assert tools._announcement_kind(
+        {'type': '股东/实际控制人股份增持', 'title': ''}) == '增减持'
+    assert tools._announcement_kind(
+        {'type': '回购报告书', 'title': ''}) == '回购'
+    assert tools._announcement_kind(
+        {'type': '其他', 'title': '关于股东大会的通知'}) == '其他'

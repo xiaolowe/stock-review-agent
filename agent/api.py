@@ -541,6 +541,44 @@ def get_market_review(
     return tools.market_review(_resolve_day(date), days, limit)
 
 
+@app.get('/tools/stock_dossier', tags=['tools'],
+         operation_id='get_stock_dossier')
+def get_stock_dossier(
+    query: Annotated[str, Query(min_length=1,
+                                description='6 位代码或股票名称')],
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=90,
+                               description='公告/研报回看自然日')] = 30,
+    news_days: Annotated[int, Query(ge=1, le=30,
+                                    description='个股资讯回看自然日')] = 7,
+):
+    """个股档案聚合。"""
+    try:
+        return tools.stock_dossier(query, date, days, news_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/stock_news', tags=['tools'],
+         operation_id='get_stock_news')
+def get_stock_news(
+    query: Annotated[str, Query(min_length=1,
+                                description='6 位代码或股票名称')],
+    date: DateQuery = '',
+    days: Annotated[int, Query(ge=1, le=30,
+                               description='回看自然日数')] = 7,
+    limit: Annotated[int, Query(ge=1, le=20,
+                                description='返回条数')] = 8,
+    snippets: Annotated[int, Query(ge=0, le=8,
+                                   description='正文片段条数')] = 2,
+):
+    """涨停池个股的媒体资讯缓存。"""
+    try:
+        return tools.stock_news(query, date, days, limit, snippets)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @app.get('/tools/market_news', response_model=MarketNewsOut,
          operation_id='get_market_news', tags=['tools'])
 def get_market_news(
@@ -571,10 +609,29 @@ def get_disclosures(
                                 description='每类返回条数')] = 8,
     snippets: Annotated[int, Query(ge=0, le=8,
                                    description='正文片段条数')] = 3,
+    announcement_type: Annotated[str, Query(
+        description='公告类型：调研/问询/增减持/回购/诉讼/业绩/解禁/重组/异常波动')] = '',
 ):
     """个股或题材的公告与研报缓存。"""
     try:
-        return tools.disclosures(query, date, days, limit, snippets)
+        return tools.disclosures(query, date, days, limit, snippets,
+                                 announcement_type)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get('/tools/limitup_attribution', tags=['tools'],
+         operation_id='get_limitup_attribution')
+def get_limitup_attribution(
+    date: DateQuery = '',
+    stock: str = '',
+    theme: str = '',
+    top: Annotated[int, Query(ge=1, le=20,
+                              description='最多返回几张卡')] = 10,
+):
+    """涨停归因卡：封板、公告、资讯时间线和同题材对照。"""
+    try:
+        return tools.limitup_attribution(date, stock, theme, top)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

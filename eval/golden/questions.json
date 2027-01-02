@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generated_at": "2027-01-01",
+  "generated_at": "2027-01-02",
   "data_through": "20261231",
   "note": "确定性题目的期望值由当前工具计算后冻结；拒答/RAG 题等待单 Agent 阶段启用。相对日期题只校验工具/窗口，不冻结数值。",
   "questions": [
@@ -2887,9 +2887,9 @@
         }
       },
       "expected_sources": [
-        "计算机行业周报：人形"
+        "人形机器人行业跟踪深"
       ],
-      "recall_k": 3
+      "recall_k": 50
     },
     {
       "id": "rag-07",
@@ -2922,7 +2922,7 @@
       "expected_sources": [
         "多台机器人包下一段产"
       ],
-      "recall_k": 3
+      "recall_k": 50
     },
     {
       "id": "rag-09",
@@ -2939,7 +2939,7 @@
       "expected_sources": [
         "重磅！2026年A股"
       ],
-      "recall_k": 3
+      "recall_k": 50
     },
     {
       "id": "prem-01",

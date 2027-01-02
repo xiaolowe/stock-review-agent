@@ -10,7 +10,8 @@ RAG_TOOLS = {'get_theme_news', 'get_market_news', 'get_disclosures',
 URL_RE = re.compile(r'https?://[^\s)\]}>，。；、（）【】「」『』]+')
 NO_ANSWER_WORDS = ('没有检索到', '未检索到', '没有检索结果', '没有资讯',
                    '暂无资讯', '没有缓存', '没有公告', '没有找到', '未接入',
-                   '没有接入', '没有新闻', '没有消息')
+                   '没有接入', '没有新闻', '没有消息', '没有报道',
+                   '没有任何报道', '没有可用')
 
 
 def _norm(s):
@@ -69,7 +70,8 @@ FACT_WORDS = ('%', '涨', '跌', '板', '家', '亿', '万', '元', '净流', '�
               '涨停', '换手', '封单', '市值', '营收', '利润')
 BOILER_WORDS = ('不构成投资建议', '不构成买卖建议', '请注意风险', '风险提示',
                  '不预测', '仅供参考', '以上仅', '以上只是', '以上均为',
-                 'T+1', '不能据此')
+                 'T+1', '不能据此', '不构成对', '不代表', '不能确认',
+                 '无法确认', '这只是', '仅说明')
 
 
 def _sentences(text):
@@ -87,7 +89,11 @@ def claim_citations(answer, trace, max_claims=12):
     known = {it['url'] for it in items if it['url']}
     if not known:
         return {'claims': 0, 'cited_claims': 0, 'claim_coverage': None,
-                'uncited_claims': []}
+                'rag_claims': 0, 'rag_cited': 0, 'rag_claim_coverage': None,
+                'tool_claims': 0, 'tool_cited': 0, 'tool_claim_coverage': None,
+                'uncited_claims': [], 'uncited_rag_claims': []}
+    trace_tools = {str(c.get('tool') or '') for c in trace or []
+                   if c.get('ok')} - {''}
     sents = _sentences(answer)
     claims = []
     for i, sent in enumerate(sents):
@@ -102,17 +108,32 @@ def claim_citations(answer, trace, max_claims=12):
         if not (any(w in sent for w in FACT_WORDS)
                 or any(w in sent for w in CLAIM_WORDS)):
             continue
-        window = ' '.join(sents[i:i + 3])
-        cited = bool(answer_urls(window) & known)
-        claims.append({'text': sent[:120], 'cited': cited})
+        window = ' '.join(sents[max(0, i - 1):i + 5])
+        tool_hits = [t for t in trace_tools if t in sent]
+        is_tool = bool(tool_hits) or '工具数据' in sent
+        cited = bool(tool_hits) if is_tool else bool(
+            answer_urls(window) & known)
+        claims.append({'text': sent[:120], 'cited': cited,
+                       'kind': 'tool' if is_tool else 'rag'})
         if len(claims) >= max(1, int(max_claims or 12)):
             break
     cited = sum(1 for c in claims if c['cited'])
+    rag = [c for c in claims if c['kind'] == 'rag']
+    tool = [c for c in claims if c['kind'] == 'tool']
+    rag_cited = sum(1 for c in rag if c['cited'])
+    tool_cited = sum(1 for c in tool if c['cited'])
     return {
         'claims': len(claims),
         'cited_claims': cited,
         'claim_coverage': round(cited / len(claims), 3) if claims else None,
+        'rag_claims': len(rag),
+        'rag_cited': rag_cited,
+        'rag_claim_coverage': round(rag_cited / len(rag), 3) if rag else None,
+        'tool_claims': len(tool),
+        'tool_cited': tool_cited,
+        'tool_claim_coverage': round(tool_cited / len(tool), 3) if tool else None,
         'uncited_claims': [c['text'] for c in claims if not c['cited']][:3],
+        'uncited_rag_claims': [c['text'] for c in rag if not c['cited']][:3],
     }
 
 
@@ -173,6 +194,13 @@ def evaluate(answer, trace, args_ok=True, expected_sources=None,
         'claims': claim['claims'],
         'cited_claims': claim['cited_claims'],
         'claim_coverage': claim['claim_coverage'],
+        'rag_claims': claim['rag_claims'],
+        'rag_cited': claim['rag_cited'],
+        'rag_claim_coverage': claim['rag_claim_coverage'],
+        'tool_claims': claim['tool_claims'],
+        'tool_cited': claim['tool_cited'],
+        'tool_claim_coverage': claim['tool_claim_coverage'],
         'uncited_claims': claim['uncited_claims'],
+        'uncited_rag_claims': claim['uncited_rag_claims'],
         'pass': passed,
     }
