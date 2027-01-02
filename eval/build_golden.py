@@ -15,6 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+FEEDBACK = os.path.join(ROOT, 'eval', 'golden', 'feedback.json')
 
 from agent import tools  # noqa: E402
 
@@ -691,6 +692,15 @@ def main():
                   {'theme': '半导体 / 芯片', 'date': '20261218', 'days': 3,
                    'limit': 5},
                   [check('count', news_empty['count'])])]))
+
+    if os.path.exists(FEEDBACK):
+        with open(FEEDBACK, encoding='utf-8') as f:
+            extra = (json.load(f) or {}).get('questions') or []
+        existing = {x['id'] for x in questions}
+        for item in extra:
+            if item.get('id') in existing:
+                raise SystemExit(f"feedback 金标 id 重复：{item.get('id')}")
+            questions.append(item)
 
     assert len(questions) >= 100, len(questions)
     out = {

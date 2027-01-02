@@ -24,6 +24,11 @@ import sys
 import time
 import urllib.request
 
+try:
+    from em_throttle import get_json as _em_json
+except ImportError:
+    _em_json = None
+
 import certifi
 
 import analyze_mainline_top as A
@@ -84,9 +89,13 @@ def _codes_em():
                f'?pn={pn}&pz=100&po=1&np=1&fltt=2&invt=2&fid=f12'
                '&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048'
                '&fields=f12')
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        raw = urllib.request.urlopen(req, timeout=20, context=CTX).read().decode()
-        data = (json.loads(raw).get('data') or {}).get('diff') or []
+        if _em_json:
+            data = (_em_json(url, timeout=20) or {}).get('data') or {}
+            data = data.get('diff') or []
+        else:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            raw = urllib.request.urlopen(req, timeout=20, context=CTX).read().decode()
+            data = (json.loads(raw).get('data') or {}).get('diff') or []
         if not data:
             break
         codes.extend(x['f12'] for x in data if x.get('f12'))
@@ -106,7 +115,7 @@ def _codes_sina():
         req = urllib.request.Request(
             url, headers={'User-Agent': 'Mozilla/5.0',
                           'Referer': 'https://finance.sina.com.cn'})
-        raw = urllib.request.urlopen(req, timeout=15).read().decode('gbk', 'replace')
+        raw = urllib.request.urlopen(req, timeout=15, context=CTX).read().decode('gbk', 'replace')
         rows = json.loads(raw) if raw.strip() else []
         if not rows:
             break
@@ -115,14 +124,18 @@ def _codes_sina():
 
 
 def all_codes():
-    """全市场 A 股代码（沪深主板、创业板、科创板、北交所）。"""
+    """全市场 A 股代码：优先新浪，东财只做兜底。"""
     try:
-        codes = _codes_em()
+        codes = _codes_sina()
         if len(codes) > 3000:
             return codes
     except Exception as e:
-        print(f'东财列表失败（{e}），改走新浪')
-    return _codes_sina()
+        print(f'新浪列表失败（{e}），改走东财')
+    try:
+        return _codes_em()
+    except Exception as e:
+        print(f'东财列表失败（{e}），返回空列表')
+        return []
 
 
 def build_rows(codes, quotes, date):

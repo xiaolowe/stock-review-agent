@@ -51,3 +51,18 @@ def test_candidates_endpoint(tmp_path, monkeypatch):
     assert 'feedback-candidates-' in r.headers['content-disposition']
     assert '机器人有什么公告' in r.text
     assert 'get_disclosures' in r.text
+
+
+def test_golden_drafts_are_not_evaluable():
+    data = {'items': [{
+        'question': '机器人今天有什么消息', 'category': 'rag',
+        'suggested_tool': 'get_theme_news', 'comments': ['没给链接'],
+        'trace_ids': ['t1'], 'last_day': '20261231',
+    }]}
+    drafts = feedback_candidates.golden_drafts(data)
+    q = drafts['questions'][0]
+    assert q['id'] == 'fb-001'
+    assert q['status'] == 'draft' and q['steps'] == []
+    assert q['category'] == 'rag'
+    assert q['suggested_tool'] == 'get_theme_news'
+    assert drafts['note']

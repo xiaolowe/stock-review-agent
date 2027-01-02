@@ -32,3 +32,6 @@ eval/stability_report.json
 eval/load_report.md
 eval/load_report.json
 eval/coverage_report.md
+
+# 差评生成的金标草稿：人工确认后再合并
+eval/golden/feedback_drafts.json

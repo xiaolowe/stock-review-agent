@@ -222,6 +222,8 @@ curl http://127.0.0.1:8012/admin/usage?day=20261226 \
 .venv/bin/python -m agent.maintenance --days 90             # 真删（trace 默认 30 天）
 .venv/bin/python -m agent.feedback_export --days 30         # 差评原文导出
 .venv/bin/python -m agent.feedback_candidates --days 30     # 去重/分类成评测候选
+.venv/bin/python -m agent.feedback_candidates --days 30 --golden-out eval/golden/feedback_drafts.json  # 金标草稿（人工确认）
+# 使用流程见 docs/feedback-golden.md
 ```
 
 清理范围：`usage` / `cache` / `conversations`（含孤儿 `messages`）按 90 天，`ip_usage` 按 7 天，

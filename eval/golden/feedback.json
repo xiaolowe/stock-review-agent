@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "人工确认后的反馈金标；build_golden 会把它合并进 questions.json",
+  "questions": []
+}

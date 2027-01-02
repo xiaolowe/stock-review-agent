@@ -6,6 +6,7 @@
     python -m agent.feedback_candidates --days 30 --out data/feedback/candidates.md
 """
 import argparse
+import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -87,6 +88,52 @@ def build(days=30, limit=200):
     }
 
 
+GOLDEN_CATEGORY = {
+    'refuse': 'refuse',
+    'disclosure': 'rag',
+    'market_news': 'rag',
+    'rag': 'rag',
+    'compare': 'theme_compare',
+    'series': 'series',
+    'ranking': 'ranking',
+    'stock': 'stock_profile',
+}
+
+
+def golden_drafts(data):
+    """把差评候选转成金标草稿；不自动填 expected/steps。"""
+    questions = []
+    for i, item in enumerate(data.get('items') or [], 1):
+        category = GOLDEN_CATEGORY.get(item.get('category'), 'other')
+        questions.append({
+            'id': f"fb-{i:03d}",
+            'category': category,
+            'question': item.get('question') or '',
+            'status': 'draft',
+            'steps': [],
+            'suggested_tool': item.get('suggested_tool') or '',
+            'comments': item.get('comments') or [],
+            'trace_ids': item.get('trace_ids') or [],
+            'last_day': item.get('last_day') or '',
+            'review': '人工补 steps/期望值，确认后把 status 改为 ready 或 pending_agent',
+        })
+    return {
+        'version': 1,
+        'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'source': 'feedback',
+        'note': '草稿，不参与评测；人工确认后才能合并进 questions.json',
+        'questions': questions,
+    }
+
+
+def write_golden(path, data):
+    p = Path(path).expanduser()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(golden_drafts(data), ensure_ascii=False, indent=2) + '\n',
+                 encoding='utf-8')
+    return str(p)
+
+
 def markdown(data):
     items = data.get('items') or []
     lines = [
@@ -123,9 +170,14 @@ def main():
     ap.add_argument('--days', type=int, default=30)
     ap.add_argument('--limit', type=int, default=200)
     ap.add_argument('--out', default='')
+    ap.add_argument('--golden-out', default='',
+                    help='输出金标草稿 JSON（不参与评测）')
     args = ap.parse_args()
     data = build(args.days, args.limit)
-    if args.out:
+    if args.golden_out:
+        path = write_golden(args.golden_out, data)
+        print(f"导出 {len(data['items'])} 个金标草稿 -> {path}")
+    elif args.out:
         path = write(args.out, data)
         print(f"导出 {len(data['items'])} 个候选 -> {path}")
     else:
